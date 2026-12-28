@@ -34,7 +34,9 @@ final class AppState {
             Task { await loadSessions() }
         }
     }
-    var ollamaURL: String = UserDefaults.standard.string(forKey: "ollamaURL") ?? "http://localhost:11434"
+    private(set) var ollamaServer = OllamaServer(
+        url: UserDefaults.standard.string(forKey: "ollamaURL") ?? "http://localhost:11434"
+    )
     var ollamaModel: String = UserDefaults.standard.string(forKey: "ollamaModel")
         // Users who set the app up before the default changed keep the model they have
         ?? (UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? "qwen2.5vl" : "qwen3-vl:8b")
@@ -71,6 +73,7 @@ final class AppState {
 
     // Enrichment
     let ollama = OllamaSetup()
+    var pendingSend: PendingSend?
     var enrichingIDs: Set<String> = []
     var bulkEnrichment: BulkEnrichment?
     var bulkEnrichmentReport: BulkEnrichment?
@@ -87,6 +90,7 @@ final class AppState {
     /// Tests pass false: they run in the app's own container and must not touch the user's library.
     init(restoresLibrary: Bool = true) {
         guard restoresLibrary else { return }
+        ollamaServer = OllamaServer(url: ollamaServer.url, apiKey: APIKeyStore.key(for: ollamaServer.url))
         cameraRoot = Self.restoreBookmark(key: "cameraRootBookmark")
         Task { await loadSessions() }
     }
@@ -124,6 +128,14 @@ final class AppState {
             saveBookmark(for: url, key: key)
         }
         return url
+    }
+
+    func useServer(_ server: OllamaServer) throws {
+        guard server.host != nil else { throw OllamaError.invalidURL }
+        guard server.apiKey.isEmpty || server.canSendKey else { throw OllamaError.insecureKey }
+        try APIKeyStore.save(server.apiKey, for: server.url)
+        ollamaServer = server
+        UserDefaults.standard.set(server.url, forKey: "ollamaURL")
     }
 
     func loadSessions() async {

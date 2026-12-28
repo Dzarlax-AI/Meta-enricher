@@ -21,6 +21,12 @@ extension AppState {
 
     func startBulkEnrichment(_ photos: [Photo], fields: Set<EnrichField>, overwrite: Bool) {
         guard !isBulkEnriching, !photos.isEmpty else { return }
+        withPermissionToSendPhotos {
+            self.runInBackground(photos, fields: fields, overwrite: overwrite)
+        }
+    }
+
+    private func runInBackground(_ photos: [Photo], fields: Set<EnrichField>, overwrite: Bool) {
         bulkEnrichment = BulkEnrichment(total: photos.count)
         bulkEnrichmentTask = Task {
             await runBulkEnrichment(photos, fields: fields, overwrite: overwrite)
@@ -32,7 +38,7 @@ extension AppState {
     }
 
     private func runBulkEnrichment(_ photos: [Photo], fields: Set<EnrichField>, overwrite: Bool) async {
-        let baseURL = ollamaURL, model = ollamaModel, notes = sessionNotes
+        let server = ollamaServer, model = ollamaModel, notes = sessionNotes
 
         for photo in photos {
             if Task.isCancelled { break }
@@ -43,7 +49,7 @@ extension AppState {
             do {
                 let suggestion = try await EnrichmentService.suggest(
                     for: photo.url, meta: photo.meta, fields: fields,
-                    baseURL: baseURL, model: model, sessionNotes: notes
+                    server: server, model: model, sessionNotes: notes
                 )
                 try Task.checkCancellation()
 
@@ -78,7 +84,7 @@ extension AppState {
 
     static func needsAISetup(_ error: Error) -> Bool {
         switch error as? OllamaError {
-        case .unreachable, .modelNotFound: true
+        case .unreachable, .unauthorized, .insecureKey, .modelNotFound: true
         default: false
         }
     }

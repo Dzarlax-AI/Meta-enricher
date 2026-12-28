@@ -97,6 +97,19 @@ struct ContentView: View {
         } message: { report in
             Text(verbatim: reportText(report))
         }
+        .alert(
+            "Send photos to \(appState.pendingSend?.host ?? "")?",
+            isPresented: Binding(
+                get: { appState.pendingSend != nil },
+                set: { if !$0 { appState.pendingSend = nil } }
+            ),
+            presenting: appState.pendingSend
+        ) { pending in
+            Button("Send Photos") { appState.approve(pending) }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text("AI runs on this server, not on your Mac. It receives a reduced copy of each photo you enrich, your session notes and the photo's title, description, keywords and location. You are asked once for each server.")
+        }
         .sheet(isPresented: Bindable(appState).showImport) {
             ImportView()
                 .environment(appState)

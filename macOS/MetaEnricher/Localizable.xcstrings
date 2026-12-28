@@ -2896,32 +2896,12 @@
         }
       }
     },
-    "The AI model %@ isn't downloaded." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Модель AI %@ не скачана."
-          }
-        }
-      }
-    },
     "The Ollama address in Settings is not valid." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "В настройках указан неверный адрес Ollama."
-          }
-        }
-      }
-    },
-    "The model %@ isn't on this Mac yet. It takes several gigabytes. You can pick another one in Settings." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Модели %@ ещё нет на этом Mac. Она занимает несколько гигабайт. Другую можно выбрать в настройках."
           }
         }
       }
@@ -3166,12 +3146,242 @@
         }
       }
     },
-    "Use %@" : {
+    "%@ did not accept the API key. Check it in Settings." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Использовать %@"
+            "value" : "Сервер %@ не принял API-ключ. Проверьте его в настройках."
+          }
+        }
+      }
+    },
+    "%@ needs a valid API key. Enter it below." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для %@ нужен действующий API-ключ. Введите его ниже."
+          }
+        }
+      }
+    },
+    "AI runs on this server, not on your Mac. It receives a reduced copy of each photo you enrich, your session notes and the photo's title, description, keywords and location. You are asked once for each server." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI работает на этом сервере, а не на вашем Mac. Он получит уменьшенную копию каждого обрабатываемого фото, заметки к сессии, а также название, описание, ключевые слова и место съёмки. Для каждого сервера вопрос задаётся один раз."
+          }
+        }
+      }
+    },
+    "API Key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-ключ"
+          }
+        }
+      }
+    },
+    "Can't reach %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи с %@"
+          }
+        }
+      }
+    },
+    "Check the server address and your internet connection." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверьте адрес сервера и подключение к интернету."
+          }
+        }
+      }
+    },
+    "Choose a Model" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать модель"
+          }
+        }
+      }
+    },
+    "Choose an AI model" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите модель AI"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключиться"
+          }
+        }
+      }
+    },
+    "Get an API key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получить API-ключ"
+          }
+        }
+      }
+    },
+    "No need to install Ollama: AI can run in Ollama Cloud or on your own server. Photos you enrich are sent there." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama можно не устанавливать: AI может работать в Ollama Cloud или на вашем сервере. Обрабатываемые фото отправляются туда."
+          }
+        }
+      }
+    },
+    "Only for Ollama Cloud or a protected server" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для Ollama Cloud или защищённого сервера"
+          }
+        }
+      }
+    },
+    "Photos you enrich are sent to %@ and described by the model %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрабатываемые фото отправляются на %1$@, их описывает модель %2$@."
+          }
+        }
+      }
+    },
+    "Photos you enrich are sent to %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрабатываемые фото отправляются на %@."
+          }
+        }
+      }
+    },
+    "Send Photos" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлять"
+          }
+        }
+      }
+    },
+    "Send photos to %@?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправлять фото на %@?"
+          }
+        }
+      }
+    },
+    "The AI model %@ isn't available in Ollama." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели AI %@ нет в Ollama."
+          }
+        }
+      }
+    },
+    "The API key could not be saved in the Keychain: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить API-ключ в Связке ключей: %@"
+          }
+        }
+      }
+    },
+    "The API key is only sent over a secure connection. Use an address that starts with https://." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-ключ отправляется только по защищённому соединению. Укажите адрес, который начинается с https://."
+          }
+        }
+      }
+    },
+    "The API key wasn't accepted" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-ключ не принят"
+          }
+        }
+      }
+    },
+    "The model %@ isn't available on %@." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модели %1$@ нет на %2$@."
+          }
+        }
+      }
+    },
+    "The model %@ isn't downloaded yet. It takes several gigabytes. You can pick another one in Settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель %@ ещё не скачана. Она занимает несколько гигабайт. Другую можно выбрать в настройках."
+          }
+        }
+      }
+    },
+    "Use Ollama on This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать Ollama на этом Mac"
+          }
+        }
+      }
+    },
+    "Use a server with an API key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать сервер с API-ключом"
           }
         }
       }

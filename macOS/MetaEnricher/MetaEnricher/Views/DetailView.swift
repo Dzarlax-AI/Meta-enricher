@@ -330,7 +330,9 @@ struct DetailView: View {
                 .disabled(isSaving || form.changes(from: photo.meta) == nil)
 
                 Button {
-                    enrichTask = Task { await enrichWithAI() }
+                    appState.withPermissionToSendPhotos {
+                        enrichTask = Task { await enrichWithAI() }
+                    }
                 } label: {
                     if isEnriching {
                         ProgressView().controlSize(.small).frame(width: 70)
@@ -407,7 +409,7 @@ struct DetailView: View {
                 for: photo.url,
                 meta: context,
                 fields: enrichFields,
-                baseURL: appState.ollamaURL,
+                server: appState.ollamaServer,
                 model: appState.ollamaModel,
                 sessionNotes: appState.sessionNotes
             )

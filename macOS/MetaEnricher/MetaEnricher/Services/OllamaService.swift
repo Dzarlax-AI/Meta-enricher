@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 nonisolated struct InstalledModel: Equatable, Sendable {
     let name: String
-    let canSeeImages: Bool
+    let canDescribeImages: Bool
 }
 
 // MARK: - OllamaService
@@ -21,29 +21,30 @@ actor OllamaService {
 
     // MARK: - Connectivity
 
-    /// Returns true if the Ollama server is reachable and has at least one model.
-    func checkOllama(baseURL: String) async -> Bool {
-        guard let url = URL(string: "\(baseURL)/api/tags") else { return false }
+    enum Connection: Sendable { case ready([InstalledModel]), unreachable, unauthorized }
+
+    /// Checks the server and its key, and returns the models it has.
+    func connect(to server: OllamaServer) async -> Connection {
         do {
-            let (_, response) = try await session.data(from: url)
-            return (response as? HTTPURLResponse)?.statusCode == 200
+            // Ollama Cloud lists its models without a key, so the key needs a request of its own.
+            if server.isCloud {
+                let (_, response) = try await session.data(for: server.request("balance"))
+                if isUnauthorized(response) { return .unauthorized }
+            }
+            let (data, response) = try await session.data(for: server.request("tags"))
+            if isUnauthorized(response) { return .unauthorized }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return .unreachable }
+            let models = try? JSONDecoder().decode(OllamaTagsResponse.self, from: data).models
+            return .ready((models ?? [])
+                .map { InstalledModel(name: $0.name, canDescribeImages: $0.canDescribeImages) }
+                .sorted { $0.name < $1.name })
         } catch {
-            return false
+            return .unreachable
         }
     }
 
-    /// Returns the models available on the Ollama server.
-    func listModels(baseURL: String) async -> [InstalledModel] {
-        guard let url = URL(string: "\(baseURL)/api/tags") else { return [] }
-        do {
-            let (data, _) = try await session.data(from: url)
-            let decoded = try JSONDecoder().decode(OllamaTagsResponse.self, from: data)
-            return decoded.models
-                .map { InstalledModel(name: $0.name, canSeeImages: $0.capabilities?.contains("vision") ?? true) }
-                .sorted { $0.name < $1.name }
-        } catch {
-            return []
-        }
+    private func isUnauthorized(_ response: URLResponse) -> Bool {
+        [401, 403].contains((response as? HTTPURLResponse)?.statusCode)
     }
 
     // MARK: - Model Pull
@@ -58,14 +59,10 @@ actor OllamaService {
 
     func pullModel(
         name: String,
-        baseURL: String,
+        server: OllamaServer,
         onProgress: @Sendable @escaping (PullProgress) -> Void
     ) async throws {
-        guard let url = URL(string: "\(baseURL)/api/pull") else { throw OllamaError.invalidURL }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "stream": true])
+        var request = try server.request("pull", json: ["name": name, "stream": true])
         request.timeoutInterval = 3600 // large models take a while
 
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -94,7 +91,7 @@ actor OllamaService {
     /// Enrich a photo using the Ollama vision model.
     func enrichPhoto(
         imageURL: URL,
-        baseURL: String,
+        server: OllamaServer,
         model: String,
         sessionNotes: String,
         existingMeta: PhotoMeta = PhotoMeta(),
@@ -142,33 +139,29 @@ actor OllamaService {
         \(rules.joined(separator: "\n"))
         """
 
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "prompt": prompt,
             "images": [base64],
             "stream": false,
-            "format": "json",
             "think": false          // disable Qwen3 thinking mode (ignored by other models)
         ]
 
-        guard let url = URL(string: "\(baseURL)/api/generate") else {
-            throw OllamaError.invalidURL
-        }
+        // Ollama Cloud does not support structured output; the prompt asks for JSON as well
+        if !server.isCloud && !OllamaServer.isCloudModel(model) { body["format"] = "json" }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let request = try server.request("generate", json: body)
 
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError
             where [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet].contains(error.code) {
-            throw OllamaError.unreachable(baseURL)
+            throw OllamaError.unreachable(server.url)
         }
         let status = (response as? HTTPURLResponse)?.statusCode
         guard status == 200 else {
+            if status == 401 || status == 403 { throw OllamaError.unauthorized(server.host ?? server.url) }
             if status == 404 { throw OllamaError.modelNotFound(model) }
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             throw OllamaError.badResponse(json?["error"] as? String ?? String(decoding: data, as: UTF8.self))
@@ -288,6 +281,12 @@ private nonisolated struct OllamaTagsResponse: Decodable, Sendable {
     struct Model: Decodable, Sendable {
         let name: String
         let capabilities: [String]?  // missing in older Ollama versions
+
+        /// Some vision models only classify images and cannot write text.
+        var canDescribeImages: Bool {
+            guard let capabilities else { return true }
+            return capabilities.contains("vision") && capabilities.contains("completion")
+        }
     }
     let models: [Model]
 }
@@ -302,6 +301,9 @@ private nonisolated struct OllamaGenerateResponse: Decodable, Sendable {
 nonisolated enum OllamaError: LocalizedError {
     case invalidURL
     case unreachable(String)
+    case unauthorized(String)
+    case insecureKey
+    case keyNotSaved(String)
     case modelNotFound(String)
     case badResponse(String)
     case imageLoadFailed
@@ -311,7 +313,10 @@ nonisolated enum OllamaError: LocalizedError {
         switch self {
         case .invalidURL:             String(localized: "The Ollama address in Settings is not valid.")
         case .unreachable(let url):   String(localized: "Can't connect to Ollama at \(url). Make sure it is running.")
-        case .modelNotFound(let name): String(localized: "The AI model \(name) isn't downloaded.")
+        case .unauthorized(let host): String(localized: "\(host) did not accept the API key. Check it in Settings.")
+        case .insecureKey:            String(localized: "The API key is only sent over a secure connection. Use an address that starts with https://.")
+        case .keyNotSaved(let text):  String(localized: "The API key could not be saved in the Keychain: \(text)")
+        case .modelNotFound(let name): String(localized: "The AI model \(name) isn't available in Ollama.")
         case .badResponse(let text):  String(localized: "Ollama reported an error: \(text)")
         case .imageLoadFailed:        String(localized: "The photo could not be opened.")
         case .parseError(let text):   String(localized: "The AI answer could not be understood: \(text)")

@@ -195,6 +195,64 @@ struct EnrichmentTests {
         #expect(result.location == "Paris")
     }
 
+    // MARK: - Server and API key
+
+    @Test func keyIsOnlySentToTheAddressItIsSafeFor() throws {
+        let cloud = OllamaServer(url: " https://ollama.com/api/ ", apiKey: " secret\n")
+        #expect(cloud.url == "https://ollama.com")
+        #expect(cloud.isCloud)
+        #expect(try cloud.request("tags").value(forHTTPHeaderField: "Authorization") == "Bearer secret")
+        #expect(try cloud.request("tags").url?.absoluteString == "https://ollama.com/api/tags")
+
+        #expect(throws: OllamaError.self) { try OllamaServer(url: "http://example.com", apiKey: "secret").request("tags") }
+        #expect(throws: OllamaError.self) { try OllamaServer(url: "nonsense").request("tags") }
+        let local = try OllamaServer(url: "http://localhost:11434").request("tags")
+        #expect(local.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(!OllamaServer(url: "https://ollama.com.example.org").isCloud)
+    }
+
+    @Test(arguments: [
+        ("http://localhost:11434", "qwen3-vl:8b", nil), ("http://127.0.0.1:11434", "x", nil),
+        ("http://localhost:11434", "gemma4:cloud", "ollama.com"), ("https://ollama.com", "gemma4:31b", "ollama.com"),
+        ("http://192.168.1.5:11434", "qwen3-vl:8b", "192.168.1.5")
+    ] as [(String, String, String?)])
+    func photoDestination(url: String, model: String, host: String?) {
+        #expect(OllamaServer(url: url).photoDestination(model: model) == host)
+    }
+
+    @Test func keysAreKeptPerServer() throws {
+        let first = "https://\(UUID().uuidString).test", second = "https://\(UUID().uuidString).test"
+        defer { for url in [first, second] { try? APIKeyStore.save("", for: url) } }
+        try APIKeyStore.save("one", for: first)
+        try APIKeyStore.save("two", for: first + "/")
+        #expect(APIKeyStore.key(for: first) == "two")
+        #expect(APIKeyStore.key(for: second) == "")
+        try APIKeyStore.save("", for: first)
+        #expect(APIKeyStore.key(for: first) == "")
+    }
+
+    @Test func photosAreNotSentToAServerWithoutPermission() throws {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        let approved = UserDefaults.standard.object(forKey: "approvedPhotoHosts")
+        defer {
+            UserDefaults.standard.set(approved, forKey: "approvedPhotoHosts")
+            UserDefaults.standard.removeObject(forKey: "ollamaURL")
+        }
+        let state = AppState(restoresLibrary: false)
+        try state.useServer(OllamaServer(url: "https://\(host)"))
+        let photo = Photo(id: "a", url: URL(filePath: "/nonexistent.jpg"), meta: PhotoMeta())
+        state.startBulkEnrichment([photo], fields: [.title], overwrite: true)
+        #expect(!state.isBulkEnriching)
+        #expect(state.pendingSend?.host == host)
+
+        var runs = 0
+        state.withPermissionToSendPhotos { runs += 1 }
+        #expect(runs == 0)
+        state.approve(try #require(state.pendingSend))
+        state.withPermissionToSendPhotos { runs += 1 }
+        #expect(runs == 2)
+    }
+
     // MARK: - Bulk
 
     @Test func unreachableServerStopsTheBatchAndIsReported() async throws {
@@ -205,7 +263,8 @@ struct EnrichmentTests {
             return Photo(id: url.path, url: url, meta: PhotoMeta())
         }
         let state = AppState(restoresLibrary: false)
-        state.ollamaURL = "http://127.0.0.1:1"
+        try state.useServer(OllamaServer(url: "http://127.0.0.1:1"))
+        defer { UserDefaults.standard.removeObject(forKey: "ollamaURL") }
         state.startBulkEnrichment(photos, fields: [.title], overwrite: true)
         await state.bulkEnrichmentTask?.value
 
@@ -400,6 +459,7 @@ struct EnrichmentTests {
     @Test func missingModelIsASetupProblem() {
         #expect(AppState.needsAISetup(OllamaError.modelNotFound("x")))
         #expect(AppState.needsAISetup(OllamaError.unreachable("x")))
+        #expect(AppState.needsAISetup(OllamaError.unauthorized("x")))
         #expect(!AppState.needsAISetup(OllamaError.badResponse("x")))
     }
 

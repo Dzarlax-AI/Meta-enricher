@@ -6,13 +6,17 @@ struct SettingsView: View {
 
     @State private var cameraRootPath   = ""
     @State private var ollamaURL        = ""
+    @State private var apiKey           = ""
+    @State private var storedKey        = ""
     @State private var ollamaModel      = ""
+    @State private var saveError: String?
     @State private var defaultCreator   = ""
     @State private var defaultCopyright = ""
-    @State private var checkedURL = ""
+    @State private var checkedServer: OllamaServer?
     @State private var isOllamaSetupExpanded = false
 
     private var ollama: OllamaSetup { appState.ollama }
+    private var server: OllamaServer { OllamaServer(url: ollamaURL, apiKey: apiKey) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -66,6 +70,22 @@ struct SettingsView: View {
                                     .help(reachable ? "Connected" : "Not connected")
                             }
                         }
+                    }
+
+                    LabeledContent("API Key") {
+                        SecureField("", text: $apiKey, prompt: Text("Only for Ollama Cloud or a protected server"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                    }
+
+                    if let warning = serverWarning {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else if let host = server.photoDestination(model: ollamaModel) {
+                        Label("Photos you enrich are sent to \(host).", systemImage: "arrow.up.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
 
                     LabeledContent("Model") {
@@ -123,19 +143,21 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Recommended Models") {
-                    ForEach(recommendedModels, id: \.name) { model in
-                        ModelRowView(
-                            model: model,
-                            installed: ollama.isInstalled(model.name),
-                            isSelected: ollamaModel == model.name,
-                            pull: ollama.pulls[model.name],
-                            onPull: { Task { await appState.downloadModel(model.name, baseURL: ollamaURL) } },
-                            onSelect: {
-                                ollamaModel = model.name
-                                appState.useModel(model.name)
-                            }
-                        )
+                if !server.isCloud {
+                    Section("Recommended Models") {
+                        ForEach(recommendedModels, id: \.name) { model in
+                            ModelRowView(
+                                model: model,
+                                installed: ollama.isInstalled(model.name),
+                                isSelected: ollamaModel == model.name,
+                                pull: ollama.pulls[model.name],
+                                onPull: { Task { await appState.downloadModel(model.name, server: server) } },
+                                onSelect: {
+                                    ollamaModel = model.name
+                                    appState.useModel(model.name)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -209,13 +231,24 @@ struct SettingsView: View {
             refresh()
         }
         .onChange(of: appState.ollamaModel) { _, model in ollamaModel = model }
+        .onChange(of: ollamaURL) {
+            // A key belongs to one server and must not follow the address to another
+            guard apiKey == storedKey else { return }
+            storedKey = APIKeyStore.key(for: ollamaURL)
+            apiKey = storedKey
+        }
+        .alert("Save Error", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } }), presenting: saveError) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text(verbatim: $0) }
     }
 
     // MARK: - Actions
 
     private func populateFields() {
         cameraRootPath   = appState.cameraRoot?.path ?? ""
-        ollamaURL        = appState.ollamaURL
+        ollamaURL        = appState.ollamaServer.url
+        apiKey           = appState.ollamaServer.apiKey
+        storedKey        = apiKey
         ollamaModel      = appState.ollamaModel
         defaultCreator   = appState.defaultCreator
         defaultCopyright = appState.defaultCopyright
@@ -234,15 +267,19 @@ struct SettingsView: View {
     }
 
     private func save() {
+        do {
+            if server != appState.ollamaServer { try appState.useServer(server) }
+        } catch {
+            saveError = error.localizedDescription
+            return
+        }
         if !cameraRootPath.isEmpty {
             appState.cameraRoot = URL(filePath: cameraRootPath)
         }
-        appState.ollamaURL        = ollamaURL
         appState.ollamaModel      = ollamaModel
         appState.defaultCreator   = defaultCreator
         appState.defaultCopyright = defaultCopyright
 
-        UserDefaults.standard.set(ollamaURL,        forKey: "ollamaURL")
         UserDefaults.standard.set(ollamaModel,      forKey: "ollamaModel")
         UserDefaults.standard.set(defaultCreator,   forKey: "defaultCreator")
         UserDefaults.standard.set(defaultCopyright, forKey: "defaultCopyright")
@@ -252,17 +289,25 @@ struct SettingsView: View {
 
     /// Known only for the address that was checked last.
     private var reachable: Bool? {
-        guard ollamaURL == checkedURL else { return nil }
+        guard server == checkedServer else { return nil }
         switch ollama.status {
         case .reachable: return true
-        case .unreachable: return false
+        case .unreachable, .unauthorized: return false
         case .unknown, .checking: return nil
         }
     }
 
+    private var serverWarning: LocalizedStringKey? {
+        if !server.apiKey.isEmpty && !server.canSendKey {
+            return "The API key is only sent over a secure connection. Use an address that starts with https://."
+        }
+        if server == checkedServer && ollama.status == .unauthorized { return "The API key wasn't accepted" }
+        return nil
+    }
+
     private func refresh() {
-        checkedURL = ollamaURL
-        Task { await ollama.refresh(baseURL: ollamaURL) }
+        checkedServer = server
+        Task { await ollama.refresh(server) }
     }
 
     /// In a form, a text field shows its title next to itself, so pass it as a prompt instead.
@@ -275,7 +320,7 @@ struct SettingsView: View {
     private let recommendedModels: [RecommendedModel] = [
         RecommendedModel(name: "qwen3-vl:8b",        size: "~6 GB",  description: "⭐ Recommended — fast, great quality"),
         RecommendedModel(name: "qwen3-vl:32b",       size: "~20 GB", description: "High quality, needs 24+ GB RAM"),
-        RecommendedModel(name: "qwen3-vl:235b-cloud",size: "Cloud",  description: "Runs in Ollama Cloud — no download needed", isCloud: true),
+        RecommendedModel(name: "gemma4:cloud",        size: "Cloud",  description: "Runs in Ollama Cloud — no download needed", isCloud: true),
         RecommendedModel(name: "llama3.2-vision:11b",size: "~8 GB",  description: "Meta's latest vision model"),
         RecommendedModel(name: "moondream",           size: "~1.7 GB",description: "Tiny & fast, lower quality"),
     ]

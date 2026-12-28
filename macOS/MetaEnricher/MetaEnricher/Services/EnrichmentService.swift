@@ -8,7 +8,7 @@ enum EnrichmentService {
 
     static func suggest(
         for url: URL, meta: PhotoMeta, fields: Set<EnrichField>,
-        baseURL: String, model: String, sessionNotes: String
+        server: OllamaServer, model: String, sessionNotes: String
     ) async throws -> PhotoMeta {
         try await suggest(
             meta: meta,
@@ -16,7 +16,7 @@ enum EnrichmentService {
             geocode: { await GeocodingService.shared.reverseGeocode(lat: $0, lon: $1) },
             generate: { context, fields in
                 try await OllamaService.shared.enrichPhoto(
-                    imageURL: url, baseURL: baseURL, model: model,
+                    imageURL: url, server: server, model: model,
                     sessionNotes: sessionNotes, existingMeta: context, fields: fields
                 )
             }
