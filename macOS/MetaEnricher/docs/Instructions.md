@@ -32,4 +32,8 @@ ABOUT THE AI OPTIONS
 - Ollama on the user's own Mac: optional, free, installed by the user. Photos stay on the Mac.
 - Ollama Cloud or the user's own server: optional. The user enters an address and an API key. Before the first photo is sent, the app names the server, lists what is sent and asks for permission. The key is stored in the Keychain.
 
+PLACE NAMES
+
+When AI describes a photo that has GPS data, the app sends the coordinates to OpenStreetMap to find the city and country. Settings → Place Names says so.
+
 No account is needed for the app itself. Browsing, importing and editing metadata by hand work without AI.

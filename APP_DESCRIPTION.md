@@ -44,7 +44,7 @@ Independent photographers and content creators who manage local photo archives a
 
 ## Platforms
 
-- **macOS** — requires macOS 26 or later
+- **macOS** — requires macOS 26 or later and Apple Silicon
 - **Windows** — requires Windows 10 (1809) or later
 
 *AI needs Apple Intelligence on macOS 27 or later, or Ollama (local install or cloud account) with a compatible vision model.*

@@ -14,7 +14,7 @@ Meta enricher/
 
 ## macOS app (`macOS/MetaEnricher/`)
 
-Built with Swift + SwiftUI using `@Observable`. Targets macOS 26+. No external dependencies — uses only system frameworks (SwiftUI, ImageIO, UniformTypeIdentifiers).
+Built with Swift + SwiftUI using `@Observable`. Targets macOS 26+ on Apple Silicon. No external dependencies — uses only system frameworks (SwiftUI, ImageIO, UniformTypeIdentifiers).
 
 ### Commands
 

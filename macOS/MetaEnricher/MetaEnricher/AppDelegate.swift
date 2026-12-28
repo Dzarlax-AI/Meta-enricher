@@ -4,6 +4,9 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var appState: AppState?
 
+    /// Enrichment keeps running after the window is closed.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let appState, !appState.unsavedIDs.isEmpty else { return .terminateNow }
 

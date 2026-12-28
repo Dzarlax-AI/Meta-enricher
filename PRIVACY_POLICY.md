@@ -45,4 +45,4 @@ If this policy changes materially, the updated version will be posted here with 
 
 ## Contact
 
-If you have questions about this privacy policy, contact: **Alexey.Panfilov@constructor.tech**
+If you have questions about this privacy policy, contact: **me@dzarlax.dev**

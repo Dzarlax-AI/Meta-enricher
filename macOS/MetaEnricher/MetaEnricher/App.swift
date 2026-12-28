@@ -6,7 +6,7 @@ struct MetaEnricherApp: App {
     @State private var appState = AppState()
 
     var body: some Scene {
-        WindowGroup {
+        Window("Meta Enricher", id: "main") {
             Group {
                 if appState.hasCompletedOnboarding {
                     ContentView()
@@ -28,11 +28,25 @@ struct MetaEnricherApp: App {
         .defaultSize(width: 1280, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(before: .windowArrangement) { MainWindowButton() }
+            CommandGroup(replacing: .help) {
+                Link("Meta Enricher Help", destination: URL(string: "https://github.com/Dzarlax-AI/Meta-enricher#readme")!)
+            }
         }
 
         Settings {
             SettingsView()
                 .environment(appState)
         }
+    }
+}
+
+/// Reopens the main window after it was closed. App Review rejects Mac apps without a menu item for this.
+private struct MainWindowButton: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Main Window") { openWindow(id: "main") }
+            .keyboardShortcut("0")
     }
 }

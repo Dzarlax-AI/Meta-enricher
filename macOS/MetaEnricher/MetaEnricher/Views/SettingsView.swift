@@ -82,6 +82,15 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Section("Place Names") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("When AI describes a photo with GPS data, its coordinates are sent to OpenStreetMap to find the city and country.")
+                            .foregroundStyle(.secondary)
+                        Link("© OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                    }
+                    .font(.caption)
+                }
+
                 Section("Advanced") {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {

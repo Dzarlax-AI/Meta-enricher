@@ -60,7 +60,7 @@ Requires Windows 10 (1809) or later.
 
 ### macOS
 
-Open `macOS/MetaEnricher/MetaEnricher.xcodeproj` in Xcode and ⌘R to build & run, or grab a build from a future release. Requires macOS 26 or later.
+Open `macOS/MetaEnricher/MetaEnricher.xcodeproj` in Xcode and ⌘R to build & run, or grab a build from a future release. Requires macOS 26 or later on a Mac with Apple Silicon.
 
 ### AI backend
 
@@ -120,5 +120,5 @@ See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full policy.
 
 | Platform | Status |
 |----------|--------|
-| macOS 26+ | Available (build from source) |
+| macOS 26+ (Apple Silicon) | Available (build from source) |
 | Windows 10 (1809) / 11 | Available — portable .zip + MSIX |

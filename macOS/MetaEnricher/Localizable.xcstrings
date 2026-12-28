@@ -369,6 +369,12 @@
             "state" : "translated",
             "value" : "Выбрать источник…"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberi izvor…"
+          }
         }
       }
     },
@@ -957,6 +963,12 @@
             "state" : "translated",
             "value" : "Источник вручную"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ručno izabran izvor"
+          }
         }
       }
     },
@@ -979,6 +991,12 @@
     "MetaEnricher" : {
       "localizations" : {
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MetaEnricher"
+          }
+        },
+        "sr-Latn" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MetaEnricher"
@@ -1042,6 +1060,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта не найдена автоматически. Выберите корень SD-карты или папку DCIM вручную."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartica nije pronađena automatski. Ručno izaberite SD karticu ili fasciklu DCIM."
           }
         }
       }
@@ -1727,6 +1751,12 @@
             "state" : "translated",
             "value" : "Источник"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izvor"
+          }
         }
       }
     },
@@ -1913,6 +1943,12 @@
             "state" : "translated",
             "value" : "Импорт отменён"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uvoz otkazan"
+          }
         }
       }
     },
@@ -1922,6 +1958,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта не выбрана"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kartica nije pronađena"
           }
         }
       }
@@ -1933,6 +1975,12 @@
             "state" : "translated",
             "value" : "Некоторые фото не обогащены"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neke fotografije nisu obogaćene"
+          }
         }
       }
     },
@@ -1942,6 +1990,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обогащено фото: %1$lld из %2$lld."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obogaćeno fotografija: %1$lld od %2$lld."
           }
         }
       }
@@ -1953,6 +2007,12 @@
             "state" : "translated",
             "value" : "%1$lld из %2$lld"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld od %2$lld"
+          }
         }
       }
     },
@@ -1962,6 +2022,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось повернуть фото"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotiranje fotografije nije uspelo"
           }
         }
       }
@@ -1973,6 +2039,12 @@
             "state" : "translated",
             "value" : "Разрешить доступ"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dozvoli pristup"
+          }
         }
       }
     },
@@ -1982,6 +2054,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS требует разрешения на чтение этой карты. Нажмите «Разрешить доступ», чтобы продолжить."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS traži vašu dozvolu za čitanje ove kartice. Kliknite na „Dozvoli pristup“ da nastavite."
           }
         }
       }
@@ -1993,6 +2071,12 @@
             "state" : "translated",
             "value" : "Обогащено %1$lld из %2$lld"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obogaćeno %1$lld od %2$lld"
+          }
         }
       }
     },
@@ -2002,6 +2086,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "У %1$lld из %2$lld фото уже заполнены некоторые из этих полей: %3$@."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neka od ovih polja već su popunjena (fotografija: %1$lld od %2$lld): %3$@."
           }
         }
       }
@@ -2013,6 +2103,12 @@
             "state" : "translated",
             "value" : "Обогащение с AI"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI obogaćivanje"
+          }
         }
       }
     },
@@ -2022,6 +2118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI не смог заполнить это фото"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI nije uspeo da popuni podatke za ovu fotografiju"
           }
         }
       }
@@ -2033,6 +2135,12 @@
             "state" : "translated",
             "value" : "AI заполняет название, описание, ключевые слова и место"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI popunjava naslov, opis, ključne reči i lokaciju"
+          }
         }
       }
     },
@@ -2042,6 +2150,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI готов к работе"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI je spreman"
           }
         }
       }
@@ -2053,6 +2167,12 @@
             "state" : "translated",
             "value" : "Добавить к выбору или убрать"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj u izbor ili ukloni iz njega"
+          }
         }
       }
     },
@@ -2062,6 +2182,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Все файлы в корне папки назначения"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svi fajlovi u odredišnoj fascikli"
           }
         }
       }
@@ -2073,6 +2199,12 @@
             "state" : "translated",
             "value" : "Уже заполнено: %@."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Već popunjeno: %@."
+          }
         }
       }
     },
@@ -2082,6 +2214,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Библиотека уже есть — просто укажите папку с избранными"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Već imate biblioteku — samo pokažite fasciklu sa odabranim"
           }
         }
       }
@@ -2093,6 +2231,12 @@
             "state" : "translated",
             "value" : "Диафрагма"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blenda"
+          }
         }
       }
     },
@@ -2102,6 +2246,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "По дате"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po datumu"
           }
         }
       }
@@ -2113,6 +2263,12 @@
             "state" : "translated",
             "value" : "По году и месяцу"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po godini / mesecu"
+          }
         }
       }
     },
@@ -2122,6 +2278,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Камера"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoaparat"
           }
         }
       }
@@ -2133,6 +2295,12 @@
             "state" : "translated",
             "value" : "Не удалось подключиться к Ollama по адресу %@. Проверьте, что она запущена."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povezivanje sa Ollamom na adresi %@ nije uspelo. Proverite da li je pokrenuta."
+          }
         }
       }
     },
@@ -2142,6 +2310,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отмена…"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otkazivanje…"
           }
         }
       }
@@ -2153,6 +2327,12 @@
             "state" : "translated",
             "value" : "Проверить снова"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proveri ponovo"
+          }
         }
       }
     },
@@ -2162,6 +2342,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверяем Ollama…"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provera Ollame…"
           }
         }
       }
@@ -2173,6 +2359,12 @@
             "state" : "translated",
             "value" : "Выберите корень SD-карты или папку DCIM на ней"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberite korenu fasciklu SD kartice ili njenu fasciklu DCIM"
+          }
         }
       }
     },
@@ -2182,6 +2374,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите папку для импорта"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberite odredišnu fasciklu za uvoz"
           }
         }
       }
@@ -2193,6 +2391,12 @@
             "state" : "translated",
             "value" : "Выберите корневую папку библиотеки фотографий"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberite korenu fasciklu biblioteke fotografija"
+          }
         }
       }
     },
@@ -2202,6 +2406,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыть"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvori"
           }
         }
       }
@@ -2213,6 +2423,12 @@
             "state" : "translated",
             "value" : "Подключено"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Povezano"
+          }
         }
       }
     },
@@ -2222,6 +2438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Продолжить"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavi"
           }
         }
       }
@@ -2233,6 +2455,12 @@
             "state" : "translated",
             "value" : "Дата"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum"
+          }
         }
       }
     },
@@ -2242,6 +2470,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Описание"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opis"
           }
         }
       }
@@ -2253,6 +2487,12 @@
             "state" : "translated",
             "value" : "Не сохранять"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne čuvaj"
+          }
         }
       }
     },
@@ -2262,6 +2502,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скачайте и установите Ollama"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzmite i instalirajte Ollamu"
           }
         }
       }
@@ -2273,6 +2519,12 @@
             "state" : "translated",
             "value" : "Скачать модель"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzmi model"
+          }
         }
       }
     },
@@ -2282,6 +2534,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скачайте модель из списка ниже"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzmite model ispod"
           }
         }
       }
@@ -2293,6 +2551,12 @@
             "state" : "translated",
             "value" : "Загрузка прервалась"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzimanje je prekinuto pre kraja"
+          }
         }
       }
     },
@@ -2302,6 +2566,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скачайте модель AI"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzmite AI model"
           }
         }
       }
@@ -2313,6 +2583,12 @@
             "state" : "translated",
             "value" : "Обогатить поля (%lld)"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popuni polja (%lld)"
+          }
         }
       }
     },
@@ -2322,6 +2598,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обогатить и сохранить"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obogati i sačuvaj"
           }
         }
       }
@@ -2333,6 +2615,12 @@
             "state" : "translated",
             "value" : "Обогащено"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obogaćeno"
+          }
         }
       }
     },
@@ -2342,6 +2630,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обогащается…"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obogaćivanje…"
           }
         }
       }
@@ -2353,6 +2647,12 @@
             "state" : "translated",
             "value" : "Не удалось скопировать %1$@: %2$@"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiranje %1$@ nije uspelo: %2$@"
+          }
         }
       }
     },
@@ -2362,6 +2662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не скопировано файлов: %1$lld. Последняя ошибка: %2$@"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nekopiranih fajlova: %1$lld. Poslednja greška: %2$@"
           }
         }
       }
@@ -2373,6 +2679,12 @@
             "state" : "translated",
             "value" : "Заполнить выбранные фото с помощью AI и сразу сохранить в файлы"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popuni izabrane fotografije pomoću AI i odmah sačuvaj u fajlove"
+          }
         }
       }
     },
@@ -2382,6 +2694,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Заполняет отмеченные поля, чтобы вы их проверили. В файл ничего не пишется, пока вы не сохраните."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popunjava označena polja da biste ih pregledali. Ništa se ne upisuje dok ne sačuvate."
           }
         }
       }
@@ -2393,6 +2711,12 @@
             "state" : "translated",
             "value" : "Без папок"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez podfascikli"
+          }
         }
       }
     },
@@ -2403,12 +2727,24 @@
             "state" : "translated",
             "value" : "Фокусное"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žižna daljina"
+          }
         }
       }
     },
     "GPS" : {
       "localizations" : {
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS"
+          }
+        },
+        "sr-Latn" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GPS"
@@ -2423,6 +2759,12 @@
             "state" : "translated",
             "value" : "Скачайте приложение для macOS с ollama.com и откройте его — оно работает в строке меню."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idite na ollama.com i preuzmite aplikaciju za macOS. Otvorite je — radi u traci menija."
+          }
         }
       }
     },
@@ -2433,12 +2775,24 @@
             "state" : "translated",
             "value" : "Высокое качество, нужно от 24 ГБ памяти"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visok kvalitet, potrebno 24+ GB RAM-a"
+          }
         }
       }
     },
     "ISO" : {
       "localizations" : {
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISO"
+          }
+        },
+        "sr-Latn" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ISO"
@@ -2453,6 +2807,12 @@
             "state" : "translated",
             "value" : "Используется"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "U upotrebi"
+          }
         }
       }
     },
@@ -2462,6 +2822,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Оригиналы JPEG — резервные копии прямо с карты"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG originali — rezervne kopije direktno sa kartice"
           }
         }
       }
@@ -2473,6 +2839,12 @@
             "state" : "translated",
             "value" : "Ключевые слова"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ključne reči"
+          }
         }
       }
     },
@@ -2482,6 +2854,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Крупнее миниатюры"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veće minijature"
           }
         }
       }
@@ -2493,6 +2871,12 @@
             "state" : "translated",
             "value" : "Предлагать это поле с помощью AI"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neka AI predloži ovo polje"
+          }
         }
       }
     },
@@ -2502,6 +2886,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Место"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokacija"
           }
         }
       }
@@ -2513,6 +2903,12 @@
             "state" : "translated",
             "value" : "Проверьте, что Ollama запущена"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proverite da li je Ollama pokrenuta"
+          }
         }
       }
     },
@@ -2522,6 +2918,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Модель для изображений от Meta"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Najnoviji Metin model za slike"
           }
         }
       }
@@ -2533,6 +2935,12 @@
             "state" : "translated",
             "value" : "Структура папок MetaEnricher"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MetaEnricher struktura fascikli"
+          }
         }
       }
     },
@@ -2542,6 +2950,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Схема MetaEnricher"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MetaEnricher shema"
           }
         }
       }
@@ -2553,6 +2967,12 @@
             "state" : "translated",
             "value" : "MetaEnricher запускает AI на вашем Mac через бесплатное приложение Ollama. Установите или откройте его и проверьте снова."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MetaEnricher koristi besplatnu aplikaciju Ollama za rad AI na vašem Macu. Instalirajte je ili otvorite, pa proverite ponovo."
+          }
         }
       }
     },
@@ -2562,6 +2982,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Метаданные"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metapodaci"
           }
         }
       }
@@ -2573,6 +2999,12 @@
             "state" : "translated",
             "value" : "Своя структура"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moja struktura"
+          }
         }
       }
     },
@@ -2582,6 +3014,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следующее фото"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sledeća fotografija"
           }
         }
       }
@@ -2593,6 +3031,12 @@
             "state" : "translated",
             "value" : "Без рейтинга"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez ocene"
+          }
         }
       }
     },
@@ -2602,6 +3046,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет подключения"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije povezano"
           }
         }
       }
@@ -2613,6 +3063,12 @@
             "state" : "translated",
             "value" : "Не обогащено"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije obogaćeno"
+          }
         }
       }
     },
@@ -2622,6 +3078,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ollama запущена, модель: %@."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama je pokrenuta sa modelom %@."
           }
         }
       }
@@ -2633,6 +3095,12 @@
             "state" : "translated",
             "value" : "Ollama не запущена"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama nije pokrenuta"
+          }
         }
       }
     },
@@ -2642,6 +3110,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ollama сообщила об ошибке: %@"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama je prijavila grešku: %@"
           }
         }
       }
@@ -2653,6 +3127,12 @@
             "state" : "translated",
             "value" : "Библиотека по сессиям — всегда понятно, где какие фото"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biblioteka uređena po sesijama — uvek znate gde su vam fotografije"
+          }
         }
       }
     },
@@ -2662,6 +3142,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Исходные RAW с камеры — никогда не меняются"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalni RAW fajlovi iz fotoaparata — nikad se ne menjaju"
           }
         }
       }
@@ -2673,6 +3159,12 @@
             "state" : "translated",
             "value" : "Только оригиналы: %lld"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samo originali: %lld"
+          }
         }
       }
     },
@@ -2682,6 +3174,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обогащено частично"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delimično obogaćeno"
           }
         }
       }
@@ -2693,6 +3191,12 @@
             "state" : "translated",
             "value" : "Корень библиотеки"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korena fascikla biblioteke"
+          }
         }
       }
     },
@@ -2702,6 +3206,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото обрабатываются по очереди и сразу сохраняются."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije se obrađuju jedna po jedna i odmah čuvaju."
           }
         }
       }
@@ -2713,6 +3223,12 @@
             "state" : "translated",
             "value" : "Фото с несохранёнными изменениями: %lld"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografija sa nesačuvanim izmenama: %lld"
+          }
         }
       }
     },
@@ -2722,6 +3238,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подготовка…"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priprema…"
           }
         }
       }
@@ -2733,6 +3255,12 @@
             "state" : "translated",
             "value" : "Предыдущее фото"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prethodna fotografija"
+          }
         }
       }
     },
@@ -2742,6 +3270,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Рейтинг: %lld из 5"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocena: %lld od 5"
           }
         }
       }
@@ -2753,6 +3287,12 @@
             "state" : "translated",
             "value" : "Удалить ключевое слово %@"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukloni ključnu reč %@"
+          }
         }
       }
     },
@@ -2762,6 +3302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отменить правки"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrati"
           }
         }
       }
@@ -2773,6 +3319,12 @@
             "state" : "translated",
             "value" : "Работает в Ollama Cloud — скачивать не нужно"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radi u servisu Ollama Cloud — bez preuzimanja"
+          }
         }
       }
     },
@@ -2782,6 +3334,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохранить изменения перед выходом?"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sačuvati izmene pre zatvaranja?"
           }
         }
       }
@@ -2793,6 +3351,12 @@
             "state" : "translated",
             "value" : "Выбрать"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberi"
+          }
         }
       }
     },
@@ -2802,6 +3366,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите корневую папку библиотеки фотографий"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberite korenu fasciklu biblioteke fotografija"
           }
         }
       }
@@ -2813,6 +3383,12 @@
             "state" : "translated",
             "value" : "Настройка AI"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podesite AI"
+          }
         }
       }
     },
@@ -2822,6 +3398,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Настроить AI…"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podesi AI…"
           }
         }
       }
@@ -2833,6 +3415,12 @@
             "state" : "translated",
             "value" : "Выдержка"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvarač"
+          }
         }
       }
     },
@@ -2842,6 +3430,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мельче миниатюры"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manje minijature"
           }
         }
       }
@@ -2853,6 +3447,12 @@
             "state" : "translated",
             "value" : "Готовая структура папок — RAW, JPEG, Edited export"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uređena struktura fascikli — RAW, JPEG, Edited export"
+          }
         }
       }
     },
@@ -2862,6 +3462,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Предложить с AI"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predloži pomoću AI"
           }
         }
       }
@@ -2873,6 +3479,12 @@
             "state" : "translated",
             "value" : "Предложить с AI (%lld)"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predloži pomoću AI (%lld)"
+          }
         }
       }
     },
@@ -2882,6 +3494,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово!"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To je sve!"
           }
         }
       }
@@ -2893,6 +3511,12 @@
             "state" : "translated",
             "value" : "Не удалось разобрать ответ AI: %@"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odgovor AI nije bilo moguće protumačiti: %@"
+          }
         }
       }
     },
@@ -2902,6 +3526,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В настройках указан неверный адрес Ollama."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa Ollame u podešavanjima nije ispravna."
           }
         }
       }
@@ -2913,6 +3543,12 @@
             "state" : "translated",
             "value" : "Не удалось открыть фото."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografiju nije bilo moguće otvoriti."
+          }
         }
       }
     },
@@ -2922,6 +3558,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Адрес сервера по умолчанию — http://localhost:11434. Нажмите «Использовать» рядом со скачанной моделью."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL servera podrazumevano ostaje http://localhost:11434. Kliknite na „Koristi“ pored bilo kog preuzetog modela."
           }
         }
       }
@@ -2933,6 +3575,12 @@
             "state" : "translated",
             "value" : "Папка верхнего уровня, где лежат все сессии"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glavna fascikla koja sadrži sve vaše sesije"
+          }
         }
       }
     },
@@ -2942,6 +3590,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Размер миниатюр"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veličina minijatura"
           }
         }
       }
@@ -2953,6 +3607,12 @@
             "state" : "translated",
             "value" : "Маленькая и быстрая, качество ниже"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mali i brz, slabiji kvalitet"
+          }
         }
       }
     },
@@ -2962,6 +3622,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не сохранено"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesačuvane izmene"
           }
         }
       }
@@ -2973,6 +3639,12 @@
             "state" : "translated",
             "value" : "Нажмите «Скачать» в разделе «Рекомендуемые модели». Начните с qwen3-vl:8b (~6 ГБ)."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristite dugmad „Preuzmi“ u odeljku „Preporučeni modeli“. qwen3-vl:8b je dobar početak (~6 GB)."
+          }
         }
       }
     },
@@ -2982,6 +3654,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть крупно"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prikaži u punoj veličini"
           }
         }
       }
@@ -2993,6 +3671,12 @@
             "state" : "translated",
             "value" : "Записывает теги IPTC, XMP и EXIF"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upisuje IPTC, XMP i starije EXIF oznake"
+          }
         }
       }
     },
@@ -3002,6 +3686,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Это можно сделать позже в настройках."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo možete završiti kasnije u podešavanjima."
           }
         }
       }
@@ -3013,6 +3703,12 @@
             "state" : "translated",
             "value" : "В строке меню должен быть значок ламы. Если его нет, запустите Ollama из папки «Программы»."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "U traci menija treba da vidite ikonu lame. Ako je nema — pokrenite Ollamu iz fascikle Applications."
+          }
         }
       }
     },
@@ -3022,6 +3718,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваша библиотека"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaša postojeća biblioteka"
           }
         }
       }
@@ -3033,6 +3735,12 @@
             "state" : "translated",
             "value" : "Готовые фото после обработки — MetaEnricher обогащает их, отсюда вы публикуете"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odabrane fotografije posle obrade — MetaEnricher ih obogaćuje, a vi ih odavde objavljujete"
+          }
         }
       }
     },
@@ -3042,6 +3750,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "© Ваше имя"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© Vaše ime"
           }
         }
       }
@@ -3053,6 +3767,12 @@
             "state" : "translated",
             "value" : "← избранные"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "← odabrane"
+          }
         }
       }
     },
@@ -3062,6 +3782,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⭐ Рекомендуется — быстрая, отличное качество"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⭐ Preporučeno — brz, odličan kvalitet"
           }
         }
       }
@@ -3073,6 +3799,12 @@
             "state" : "translated",
             "value" : "Не выбрана"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije izabrano"
+          }
         }
       }
     },
@@ -3082,6 +3814,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В выбранном источнике нет фото"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "U izabranom izvoru nema fotografija ni video-snimaka"
           }
         }
       }
@@ -3093,6 +3831,12 @@
             "state" : "translated",
             "value" : "В выбранном источнике нет папки DCIM"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fascikla DCIM nije pronađena u izabranom izvoru"
+          }
         }
       }
     },
@@ -3102,6 +3846,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось создать папку: %@"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pravljenje fascikle nije uspelo: %@"
           }
         }
       }
@@ -3113,6 +3863,12 @@
             "state" : "translated",
             "value" : "Не удалось скопировать"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiranje nije uspelo"
+          }
         }
       }
     },
@@ -3122,6 +3878,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ошибка записи: %@"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Greška pri upisu: %@"
           }
         }
       }
@@ -3133,6 +3895,12 @@
             "state" : "translated",
             "value" : "При сохранении пропали бы служебные данные камеры, поэтому файл не изменён."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čuvanje bi obrisalo podatke proizvođača fotoaparata u ovoj fotografiji, pa fajl nije promenjen."
+          }
         }
       }
     },
@@ -3142,6 +3910,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Или выберите модель, которая уже есть:"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ili koristite model koji već imate:"
           }
         }
       }
@@ -3153,6 +3927,12 @@
             "state" : "translated",
             "value" : "Сервер %@ не принял API-ключ. Проверьте его в настройках."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nije prihvatio API ključ. Proverite ga u podešavanjima."
+          }
         }
       }
     },
@@ -3162,6 +3942,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для %@ нужен действующий API-ключ. Введите его ниже."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ zahteva ispravan API ključ. Unesite ga ispod."
           }
         }
       }
@@ -3173,6 +3959,12 @@
             "state" : "translated",
             "value" : "AI работает на этом сервере, а не на вашем Mac. Он получит уменьшенную копию каждого обрабатываемого фото, заметки к сессии, а также название, описание, ключевые слова и место съёмки. Для каждого сервера вопрос задаётся один раз."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI radi na ovom serveru, a ne na vašem Macu. Server dobija umanjenu kopiju svake fotografije koju obogaćujete, vaše beleške o sesiji i naslov, opis, ključne reči i lokaciju fotografije. Za svaki server pitamo vas jednom."
+          }
         }
       }
     },
@@ -3182,6 +3974,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "API-ключ"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključ"
           }
         }
       }
@@ -3193,6 +3991,12 @@
             "state" : "translated",
             "value" : "Нет связи с %@"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nije dostupan"
+          }
         }
       }
     },
@@ -3202,6 +4006,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверьте адрес сервера и подключение к интернету."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proverite adresu servera i internet vezu."
           }
         }
       }
@@ -3213,6 +4023,12 @@
             "state" : "translated",
             "value" : "Выбрать модель"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberi model"
+          }
         }
       }
     },
@@ -3222,6 +4038,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите модель AI"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izaberite AI model"
           }
         }
       }
@@ -3233,6 +4055,12 @@
             "state" : "translated",
             "value" : "Подключиться"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poveži"
+          }
         }
       }
     },
@@ -3242,6 +4070,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Получить API-ключ"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nabavi API ključ"
           }
         }
       }
@@ -3253,6 +4087,12 @@
             "state" : "translated",
             "value" : "Ollama можно не устанавливать: AI может работать в Ollama Cloud или на вашем сервере. Обрабатываемые фото отправляются туда."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne morate da instalirate Ollamu: AI može da radi u servisu Ollama Cloud ili na vašem serveru. Tamo se šalju fotografije koje obogaćujete."
+          }
         }
       }
     },
@@ -3262,6 +4102,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обрабатываемые фото отправляются на %1$@, их описывает модель %2$@."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije koje obogaćujete šalju se na %1$@, a opisuje ih model %2$@."
           }
         }
       }
@@ -3273,6 +4119,12 @@
             "state" : "translated",
             "value" : "Обрабатываемые фото отправляются на %@."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije koje obogaćujete šalju se na %@."
+          }
         }
       }
     },
@@ -3282,6 +4134,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отправлять"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pošalji fotografije"
           }
         }
       }
@@ -3293,6 +4151,12 @@
             "state" : "translated",
             "value" : "Отправлять фото на %@?"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslati fotografije na %@?"
+          }
         }
       }
     },
@@ -3302,6 +4166,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Модели AI %@ нет в Ollama."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI model %@ nije dostupan u Ollami."
           }
         }
       }
@@ -3313,6 +4183,12 @@
             "state" : "translated",
             "value" : "Не удалось сохранить API-ключ в Связке ключей: %@"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključ nije sačuvan u Keychainu: %@"
+          }
         }
       }
     },
@@ -3322,6 +4198,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "API-ключ отправляется только по защищённому соединению. Укажите адрес, который начинается с https://."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključ se šalje samo preko bezbedne veze. Koristite adresu koja počinje sa https://."
           }
         }
       }
@@ -3333,6 +4215,12 @@
             "state" : "translated",
             "value" : "API-ключ не принят"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API ključ nije prihvaćen"
+          }
         }
       }
     },
@@ -3342,6 +4230,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Модели %1$@ нет на %2$@."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model %1$@ nije dostupan na %2$@."
           }
         }
       }
@@ -3353,6 +4247,12 @@
             "state" : "translated",
             "value" : "Модель %@ ещё не скачана. Она занимает несколько гигабайт. Другую можно выбрать в настройках."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model %@ još nije preuzet. Zauzima nekoliko gigabajta. Drugi možete izabrati u podešavanjima."
+          }
         }
       }
     },
@@ -3362,6 +4262,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Использовать Ollama на этом Mac"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi Ollamu na ovom Macu"
           }
         }
       }
@@ -3373,12 +4279,24 @@
             "state" : "translated",
             "value" : "Использовать сервер с API-ключом"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koristi server sa API ključem"
+          }
         }
       }
     },
     "AI" : {
       "localizations" : {
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
+          }
+        },
+        "sr-Latn" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI"
@@ -3393,12 +4311,24 @@
             "state" : "translated",
             "value" : "Apple Intelligence"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence"
+          }
         }
       }
     },
     "Ollama" : {
       "localizations" : {
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama"
+          }
+        },
+        "sr-Latn" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ollama"
@@ -3413,6 +4343,12 @@
             "state" : "translated",
             "value" : "Apple Intelligence выключен"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence je isključen"
+          }
         }
       }
     },
@@ -3422,6 +4358,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Intelligence на этом Mac не готов к работе."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence nije spreman na ovom Macu."
           }
         }
       }
@@ -3433,6 +4375,12 @@
             "state" : "translated",
             "value" : "Модель Apple отказалась описывать это фото. В настройках можно переключиться на Ollama."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleov model je odbio da opiše ovu fotografiju. U podešavanjima možete preći na Ollamu."
+          }
         }
       }
     },
@@ -3442,6 +4390,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фото описывает модель Apple прямо на этом Mac. Ничего устанавливать не нужно, фото никуда не отправляются. Модели Ollama медленнее, но обычно описывают подробнее."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleov model opisuje fotografije na ovom Macu. Ništa ne treba instalirati, a fotografije ostaju ovde. Ollama modeli su sporiji, ali obično daju više detalja."
           }
         }
       }
@@ -3453,6 +4407,12 @@
             "state" : "translated",
             "value" : "Модель Apple недоступна на этом Mac"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleov model nije dostupan na ovom Macu"
+          }
         }
       }
     },
@@ -3462,6 +4422,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Описывать фото с помощью"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije opisuje"
           }
         }
       }
@@ -3473,6 +4439,12 @@
             "state" : "translated",
             "value" : "Нужны macOS 27 и Mac с поддержкой Apple Intelligence."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrebni su macOS 27 i Mac koji podržava Apple Intelligence."
+          }
         }
       }
     },
@@ -3482,6 +4454,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "После включения Apple Intelligence это может занять время. Не отключайте Mac от интернета или выберите Ollama выше."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovo može potrajati nakon uključivanja funkcije Apple Intelligence. Ostavite Mac povezan na internet ili iznad izaberite Ollamu."
           }
         }
       }
@@ -3493,6 +4471,12 @@
             "state" : "translated",
             "value" : "Включите его в Системных настройках или выберите Ollama выше."
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uključite ga u sistemskim podešavanjima ili iznad izaberite Ollamu."
+          }
         }
       }
     },
@@ -3502,6 +4486,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS ещё готовит модель Apple"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS još priprema Appleov model"
           }
         }
       }
@@ -3513,6 +4503,12 @@
             "state" : "translated",
             "value" : "Необязательно"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcionalno"
+          }
         }
       }
     },
@@ -3523,6 +4519,12 @@
             "state" : "translated",
             "value" : "Этому серверу нужен API-ключ"
           }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovaj server zahteva API ključ"
+          }
         }
       }
     },
@@ -3532,6 +4534,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для Ollama Cloud укажите сервер %@ и свой API-ключ."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Za Ollama Cloud unesite %@ kao server i svoj API ključ."
+          }
+        }
+      }
+    },
+    "Meta Enricher" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meta Enricher"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meta Enricher"
+          }
+        }
+      }
+    },
+    "Meta Enricher Help" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Справка Meta Enricher"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meta Enricher pomoć"
+          }
+        }
+      }
+    },
+    "Place Names" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Названия мест"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazivi mesta"
+          }
+        }
+      }
+    },
+    "When AI describes a photo with GPS data, its coordinates are sent to OpenStreetMap to find the city and country." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда AI описывает фото с данными GPS, координаты отправляются в OpenStreetMap, чтобы определить город и страну."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kada AI opisuje fotografiju sa GPS podacima, koordinate se šalju servisu OpenStreetMap da bi se odredili grad i zemlja."
+          }
+        }
+      }
+    },
+    "© OpenStreetMap contributors" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© Участники OpenStreetMap"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "© OpenStreetMap saradnici"
+          }
+        }
+      }
+    },
+    "Main Window" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Главное окно"
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glavni prozor"
           }
         }
       }
