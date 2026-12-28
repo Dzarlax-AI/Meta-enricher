@@ -174,7 +174,7 @@ The photos in them are CC0 from Wikimedia Commons, so no credit is required:
 2. Check the version and build in Xcode. The build number must be higher than every build uploaded before.
 3. Xcode → Product → Archive → Distribute App → App Store Connect.
 4. Fill in the listing, App Privacy, age rating, price and screenshots in App Store Connect.
-5. Create a limited Ollama Cloud key. Try the steps from `Instructions.md` with it, then put the key and its end date into App Review notes. Never commit it.
-6. Submit for review. Revoke the key after the review.
+5. Put the text from `Instructions.md` into App Review notes. It asks Apple to test on macOS 27 with Apple Intelligence; there is no demo key.
+6. Submit for review.
 
 A git tag `v*` starts the Windows release workflow. Don't use such a tag for a Mac-only release.

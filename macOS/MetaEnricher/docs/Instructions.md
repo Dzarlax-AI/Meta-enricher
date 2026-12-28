@@ -1,30 +1,26 @@
 # App Review Notes (macOS)
 
-Text for App Store Connect → App Review Information → Notes. Replace the two placeholders in the Ollama Cloud section before you submit, and revoke the key after the review. Never commit a real key.
+Text for App Store Connect → App Review Information → Notes. There is no demo key: the review relies on Apple Intelligence. If Apple asks for a way to test the server option, answer in App Store Connect and never commit a key.
 
 ---
 
 MetaEnricher writes titles, descriptions, keywords and locations into the user's photo files. The descriptions are suggested by an AI model. You do NOT need to install anything to test it.
 
-HOW TO TEST ON macOS 27 WITH APPLE INTELLIGENCE
+Please test on macOS 27, on a Mac with Apple silicon and with Apple Intelligence turned on in System Settings. The AI then runs on the Mac: no account, key or download is needed.
+
+HOW TO TEST
 
 1. Open the app, choose "MetaEnricher schema", click Browse… and select any empty folder. Click Continue.
 2. "Set Up AI" shows "AI is ready" with Apple Intelligence selected. Click Continue and finish the setup.
 3. Click Import and choose a folder with a few JPEG photos. They are copied into the library.
 4. Select the new session on the left, then a photo. If the session has only originals, the app shows them automatically.
-5. Click "Suggest with AI". The fields are filled in within a few seconds. Click Save to write them into the file.
+5. Click "Suggest with AI". The fields are filled in, usually in less than a minute. Click Save to write them into the file.
 
 The model is Apple's Foundation Models framework. It runs on the Mac, and photos do not leave it.
 
-HOW TO TEST WITHOUT APPLE INTELLIGENCE (macOS 26, or if Apple Intelligence is off)
+WITHOUT APPLE INTELLIGENCE (macOS 26, or if it is turned off)
 
-1. In the "Set Up AI" step, or in Settings, choose Ollama and open "Use a server with an API key".
-2. Server URL: https://ollama.com
-   API Key: <REVIEW KEY>
-3. Click Connect. The app selects the model gemma4:31b.
-4. Click "Suggest with AI" on a photo. The app first asks for permission to send photos to ollama.com. Click "Send Photos".
-
-Demo key valid until: <DATE>
+Browsing, importing, rating and editing metadata by hand work as usual: click Continue in the "Set Up AI" step, type into the fields of a photo and click Save. AI suggestions then need Ollama, a free third-party app that the user installs, or the user's own server.
 
 ABOUT THE AI OPTIONS
 
