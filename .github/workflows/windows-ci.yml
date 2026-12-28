@@ -31,12 +31,18 @@ jobs:
         with:
           dotnet-version: '9.0.x'
 
-      # Same download as in release.yml, so the tests use the exiftool.exe that ships.
+      # exiftool.org links to SourceForge for the archives but publishes their checksums itself.
       - name: Download exiftool
         shell: pwsh
         run: |
           $ver = (Invoke-WebRequest "https://exiftool.org/ver.txt").Content.Trim()
-          Invoke-WebRequest "https://exiftool.org/exiftool-${ver}_64.zip" -OutFile exiftool.zip
+          $zip = "exiftool-${ver}_64.zip"
+          # curl, because SourceForge answers browser-like user agents with an HTML page.
+          curl.exe -fsSL --retry 3 -o exiftool.zip "https://downloads.sourceforge.net/project/exiftool/$zip"
+          if ($LASTEXITCODE -ne 0) { throw "Download of $zip failed" }
+          $sums = (Invoke-WebRequest "https://exiftool.org/checksums.txt").Content
+          if ($sums -notmatch "SHA2-256\($([regex]::Escape($zip))\)=\s*([0-9a-f]{64})") { throw "No checksum for $zip" }
+          if ((Get-FileHash exiftool.zip -Algorithm SHA256).Hash -ne $Matches[1]) { throw "Checksum mismatch for $zip" }
           Expand-Archive exiftool.zip -DestinationPath exiftool_tmp
           $exe = Get-ChildItem exiftool_tmp -Filter "*.exe" -Recurse | Select-Object -First 1
           Rename-Item $exe.FullName exiftool.exe
