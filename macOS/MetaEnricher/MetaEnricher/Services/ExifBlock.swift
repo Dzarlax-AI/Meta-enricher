@@ -1,11 +1,13 @@
 import Foundation
 
 /// ImageIO rebuilds the EXIF block on every metadata write and drops the MakerNote of most camera
-/// vendors (Sony, Canon, Nikon…). This puts the original block back, updating only the three IFD0
+/// vendors (Sony, Canon, Nikon…). This puts the original block back, updating only the IFD0
 /// tags the app edits. Everything else keeps its offset, because MakerNotes often contain
 /// absolute offsets and break when moved.
 nonisolated enum ExifBlock {
-    private static let editedTags: Set<UInt16> = [0x0112, 0x013B, 0x8298]  // Orientation, Artist, Copyright
+    private static let descriptionTag: UInt16 = 0x010E  // cameras fill it in too, e.g. "SONY DSC"
+    private static let editedTags: Set<UInt16> = [descriptionTag, 0x0112, 0x013B, 0x8298]  // + Orientation, Artist, Copyright
+    private static let maxTIFFSize = Int(UInt16.max) - 2 - header.count
     private static let exifIFDTag: UInt16 = 0x8769
     private static let makerNoteTag: UInt16 = 0x927C
     private static let header = Data("Exif\0\0".utf8)
@@ -20,11 +22,15 @@ nonisolated enum ExifBlock {
 
         guard let newRange = segmentRange(in: written),
               let new = TIFF(written.subdata(in: newRange.lowerBound + 10..<newRange.upperBound)),
-              let patched = patchInPlace(old, with: new) ?? patch(old, with: new)
+              let patched = [
+                  patchInPlace(old, with: new),
+                  patch(old, with: new),
+                  // A long description may not fit. IPTC and XMP hold it as well, so leave it out here.
+                  patch(old, with: new, omitting: descriptionTag)
+              ].lazy.compactMap({ $0 }).first(where: { $0.count <= maxTIFFSize })
         else { throw ExifError.cameraDataNotPreserved }
 
         let length = 2 + header.count + patched.count
-        guard length <= Int(UInt16.max) else { throw ExifError.cameraDataNotPreserved }
 
         var result = written.subdata(in: 0..<newRange.lowerBound)
         result.append(contentsOf: [0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 0xFF)])
@@ -178,12 +184,12 @@ nonisolated enum ExifBlock {
     }
 
     /// Appends a new IFD0 to the end of `old`, taking the edited tags from `new`.
-    private static func patch(_ old: TIFF, with new: TIFF) -> Data? {
+    private static func patch(_ old: TIFF, with new: TIFF, omitting omitted: UInt16? = nil) -> Data? {
         var output = withoutAppendedIFD(old)
         func pad() { if output.count % 2 != 0 { output.append(0) } }
 
         var entries = old.entries.filter { !editedTags.contains($0.tag) }.map { (tag: $0.tag, raw: $0.raw) }
-        for entry in new.entries where editedTags.contains(entry.tag) {
+        for entry in new.entries where editedTags.contains(entry.tag) && entry.tag != omitted {
             var raw = old.bytes(Int(entry.tag), 2) + old.bytes(Int(entry.type), 2) + old.bytes(entry.count, 4)
             switch (entry.type, entry.count) {
             case (3, 1):  // SHORT

@@ -14,12 +14,15 @@ final class OllamaSetup {
 
     private(set) var status = Status.unknown
     private(set) var models: [String] = []
+    private(set) var visionModels: [String] = []
     private(set) var pulls: [String: Pull] = [:]
 
     func refresh(baseURL: String) async {
         status = .checking
         let reachable = await OllamaService.shared.checkOllama(baseURL: baseURL)
-        models = reachable ? await OllamaService.shared.listModels(baseURL: baseURL) : []
+        let installed = reachable ? await OllamaService.shared.listModels(baseURL: baseURL) : []
+        models = installed.map(\.name)
+        visionModels = installed.filter(\.canSeeImages).map(\.name)
         status = reachable ? .reachable : .unreachable
     }
 
@@ -40,6 +43,21 @@ final class OllamaSetup {
         } catch {
             pulls[model]?.isRunning = false
             pulls[model]?.error = error.localizedDescription
+        }
+    }
+}
+
+extension AppState {
+    func useModel(_ model: String) {
+        ollamaModel = model
+        UserDefaults.standard.set(model, forKey: "ollamaModel")
+    }
+
+    /// Downloads a model, and switches to it if the selected one is not on this server.
+    func downloadModel(_ model: String, baseURL: String) async {
+        await ollama.pull(model, baseURL: baseURL)
+        if ollama.isInstalled(model), !ollama.isInstalled(ollamaModel), !ollamaModel.hasSuffix("cloud") {
+            useModel(model)
         }
     }
 }

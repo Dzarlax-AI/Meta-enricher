@@ -2,6 +2,11 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+nonisolated struct InstalledModel: Equatable, Sendable {
+    let name: String
+    let canSeeImages: Bool
+}
+
 // MARK: - OllamaService
 
 actor OllamaService {
@@ -27,13 +32,15 @@ actor OllamaService {
         }
     }
 
-    /// Returns the list of available model names from the Ollama server.
-    func listModels(baseURL: String) async -> [String] {
+    /// Returns the models available on the Ollama server.
+    func listModels(baseURL: String) async -> [InstalledModel] {
         guard let url = URL(string: "\(baseURL)/api/tags") else { return [] }
         do {
             let (data, _) = try await session.data(from: url)
             let decoded = try JSONDecoder().decode(OllamaTagsResponse.self, from: data)
-            return decoded.models.map(\.name).sorted()
+            return decoded.models
+                .map { InstalledModel(name: $0.name, canSeeImages: $0.capabilities?.contains("vision") ?? true) }
+                .sorted { $0.name < $1.name }
         } catch {
             return []
         }
@@ -278,7 +285,10 @@ actor OllamaService {
 // MARK: - Response Models
 
 private nonisolated struct OllamaTagsResponse: Decodable, Sendable {
-    struct Model: Decodable, Sendable { let name: String }
+    struct Model: Decodable, Sendable {
+        let name: String
+        let capabilities: [String]?  // missing in older Ollama versions
+    }
     let models: [Model]
 }
 

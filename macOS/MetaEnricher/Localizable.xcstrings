@@ -3155,6 +3155,26 @@
           }
         }
       }
+    },
+    "Or use a model you already have:" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Или выберите модель, которая уже есть:"
+          }
+        }
+      }
+    },
+    "Use %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

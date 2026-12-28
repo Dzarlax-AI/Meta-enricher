@@ -46,9 +46,17 @@ struct AISetupView: View {
                 Text(verbatim: error).font(.caption).foregroundStyle(.red)
             }
             Button("Download Model") {
-                Task { await ollama.pull(model, baseURL: appState.ollamaURL) }
+                Task { await appState.downloadModel(model, baseURL: appState.ollamaURL) }
             }
             .buttonStyle(.borderedProminent)
+
+            if !ollama.visionModels.isEmpty {
+                Text("Or use a model you already have:")
+                    .foregroundStyle(.secondary)
+                ForEach(ollama.visionModels, id: \.self) { installed in
+                    Button("Use \(installed)") { appState.useModel(installed) }
+                }
+            }
         }
     }
 

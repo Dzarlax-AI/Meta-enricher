@@ -130,8 +130,11 @@ struct SettingsView: View {
                             installed: ollama.isInstalled(model.name),
                             isSelected: ollamaModel == model.name,
                             pull: ollama.pulls[model.name],
-                            onPull: { Task { await ollama.pull(model.name, baseURL: ollamaURL) } },
-                            onSelect: { ollamaModel = model.name }
+                            onPull: { Task { await appState.downloadModel(model.name, baseURL: ollamaURL) } },
+                            onSelect: {
+                                ollamaModel = model.name
+                                appState.useModel(model.name)
+                            }
                         )
                     }
                 }
@@ -205,6 +208,7 @@ struct SettingsView: View {
             populateFields()
             refresh()
         }
+        .onChange(of: appState.ollamaModel) { _, model in ollamaModel = model }
     }
 
     // MARK: - Actions

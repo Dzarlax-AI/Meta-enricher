@@ -58,6 +58,45 @@ struct EnrichmentTests {
         #expect(meta.copyright == "© 12")
     }
 
+    /// `sonyJPEG` with the ImageDescription that many cameras write themselves.
+    private static func jpegWithCameraDescription(_ text: String) throws -> Data {
+        let start = try #require(sonyJPEG.range(of: Data("Exif\0\0".utf8))).lowerBound - 4
+        let end = start + 2 + Int(sonyJPEG[start + 2]) << 8 + Int(sonyJPEG[start + 3])
+        var tiff = sonyJPEG.subdata(in: start + 10..<end)
+        func little(_ value: Int, _ size: Int) -> Data { Data((0..<size).map { UInt8(value >> (8 * $0) & 0xFF) }) }
+
+        let count = Int(tiff[8])  // little-endian IFD0 at offset 8
+        let entries = tiff.subdata(in: 10..<10 + count * 12)
+        let value = Data(text.utf8) + [0]
+        let valueOffset = tiff.count
+        tiff += value + (value.count % 2 == 0 ? Data() : Data([0]))
+        let ifdOffset = tiff.count
+        tiff += little(count + 1, 2) + little(0x010E, 2) + little(2, 2) + little(value.count, 4) + little(valueOffset, 4)
+        tiff += entries + Data(count: 4)
+        tiff.replaceSubrange(4..<8, with: little(ifdOffset, 4))
+
+        let length = tiff.count + 8
+        return sonyJPEG.subdata(in: 0..<start) + [0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 0xFF)]
+            + Data("Exif\0\0".utf8) + tiff + sonyJPEG.subdata(in: end..<sonyJPEG.count)
+    }
+
+    @Test(arguments: ["SONY DSC", String(repeating: " ", count: 31)])
+    func descriptionReplacesTheOneFromTheCamera(cameraText: String) async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "camera.jpg")
+        let original = try Self.jpegWithCameraDescription(cameraText)
+        try original.write(to: url)
+        let note = try #require(ExifBlock.makerNote(inJPEG: original))
+
+        for text in ["A calm beach.", "Тихий пляж.\nВторая строка.", String(repeating: "Длинно. ", count: 500)] {
+            try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(description: text))
+            #expect(await ExifService.shared.readMeta(from: url).description == text)
+            #expect(ExifBlock.makerNote(inJPEG: try Data(contentsOf: url)) == note)
+        }
+        try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(clearFields: [.description]))
+        #expect(await ExifService.shared.readMeta(from: url).description == nil)
+    }
+
     @Test func writeThatWouldLoseTheMakerNoteIsRejected() async throws {
         let dir = try TemporaryDirectory()
         let url = dir.url.appending(path: "full.jpg")
@@ -74,6 +113,16 @@ struct EnrichmentTests {
         let data = try Data(contentsOf: url)
         #expect(ExifBlock.makerNote(inJPEG: data) == ExifBlock.makerNote(inJPEG: original))
         #expect(await ExifService.shared.readMeta(from: url).title == "Title")
+    }
+
+    @Test func descriptionThatDoesNotFitTheExifBlockIsStillSaved() async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "large.jpg")
+        try Self.paddedJPEG(tiffSize: 65_300).write(to: url)
+        let text = String(repeating: "Long text. ", count: 100)
+        try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(description: text))
+        #expect(await ExifService.shared.readMeta(from: url).description == text)
+        #expect(ExifBlock.makerNote(inJPEG: try Data(contentsOf: url)) != nil)
     }
 
     @Test func makerNoteSurvivesWritingClearingAndRotation() async throws {
