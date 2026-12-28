@@ -24,7 +24,8 @@ extension AppState {
     var isAIReady: Bool {
         switch aiProvider {
         case .apple: AppleModelService.status == .ready
-        case .ollama: ollama.status == .reachable && ollama.isInstalled(ollamaModel)
+        // Settings may have checked another address that isn't saved
+        case .ollama: ollama.server == ollamaServer && ollama.status == .reachable && ollama.isInstalled(ollamaModel)
         }
     }
 
