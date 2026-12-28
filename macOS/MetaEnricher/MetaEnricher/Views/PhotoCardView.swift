@@ -8,19 +8,8 @@ struct PhotoCardView: View {
 
     @State private var isHovered = false
 
-    private var hoverOverlayHeight: CGFloat {
-        let hasTitle    = !(photo.meta.title    ?? "").isEmpty
-        let hasLocation = !(photo.meta.location ?? "").isEmpty
-        switch (hasTitle, hasLocation) {
-        case (true,  true):  return 80
-        case (true,  false): return 62
-        case (false, true):  return 52
-        case (false, false): return 44
-        }
-    }
-
     private var isSelected: Bool {
-        appState.selectedPhotoIDs.contains(photo.id) || appState.selectedPhoto?.id == photo.id
+        appState.selectedPhotoIDs.contains(photo.id)
     }
     private var isEnriching: Bool { appState.enrichingIDs.contains(photo.id) }
 
@@ -67,14 +56,17 @@ struct PhotoCardView: View {
                     }
 
                     // Top-left: checkbox
-                    if isHovered || !appState.selectedPhotoIDs.isEmpty {
+                    if isHovered || appState.selectedPhotoIDs.count > 1 {
                         checkboxOverlay
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .transition(.scale(scale: 0.5, anchor: .topLeading).combined(with: .opacity))
                     }
 
                     // Top-right: enrichment badge
-                    enrichmentBadge
+                    HStack(spacing: 4) {
+                        if appState.unsavedIDs.contains(photo.id) { unsavedBadge }
+                        enrichmentBadge
+                    }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(6)
 
@@ -106,22 +98,58 @@ struct PhotoCardView: View {
             )
             .contentShape(Rectangle())
             .onHover { isHovered = $0 }
-            .onTapGesture(count: 2) {
-                appState.selectedPhoto = photo
-                appState.fullscreenPhoto = photo
-                appState.showFullscreen = true
-            }
-            .onTapGesture(count: 1) {
-                appState.selectedPhoto = photo
-            }
+            .onTapGesture(perform: click)
+            .simultaneousGesture(TapGesture(count: 2).onEnded(openFullscreen))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: photo.meta.title ?? photo.url.lastPathComponent))
+            .accessibilityValue(accessibilityStatus)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { appState.select(photo) }
+            .accessibilityAction(named: "Add to or remove from selection") { appState.toggleSelection(of: photo) }
+            .accessibilityAction(named: "View full size", openFullscreen)
             .animation(.easeInOut(duration: 0.15), value: isHovered)
             .animation(.easeInOut(duration: 0.15), value: isSelected)
     }
 
+    // MARK: - Actions
+
+    private func click() {
+        let modifiers = NSEvent.modifierFlags
+        if modifiers.contains(.command) {
+            appState.toggleSelection(of: photo)
+        } else if modifiers.contains(.shift) {
+            appState.extendSelection(to: photo)
+        } else {
+            appState.select(photo)
+        }
+    }
+
+    private func openFullscreen() {
+        guard NSEvent.modifierFlags.isDisjoint(with: [.command, .shift]) else { return }
+        appState.select(photo)
+        appState.fullscreenPhoto = photo
+        appState.showFullscreen = true
+    }
+
+    private var accessibilityStatus: Text {
+        if appState.unsavedIDs.contains(photo.id) { return Text("Unsaved changes") }
+        if photo.isEnriched { return Text("Enriched") }
+        return photo.hasPartialMeta ? Text("Partly enriched") : Text("Not enriched")
+    }
+
     // MARK: - Subviews
 
+    private var unsavedBadge: some View {
+        Image(systemName: "pencil")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(.black)
+            .padding(4)
+            .background(.white, in: Circle())
+            .help("Unsaved changes")
+    }
+
     private var checkboxOverlay: some View {
-        Button { toggleSelection() } label: {
+        Button { appState.toggleSelection(of: photo) } label: {
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                 .font(.title3)
                 .foregroundStyle(isSelected ? Color.appAmber : .white)
@@ -136,17 +164,17 @@ struct PhotoCardView: View {
         if photo.isEnriched {
             Image(systemName: "sparkles")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.black.opacity(0.8))
+                .foregroundStyle(Color.onAmber)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 3)
                 .background(Color.appAmber, in: Capsule())
         } else if photo.hasPartialMeta {
             Image(systemName: "sparkles")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(Color.appAmber)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 3)
-                .background(Color.appAmber.opacity(0.4), in: Capsule())
+                .background(.black.opacity(0.65), in: Capsule())
         }
     }
 
@@ -162,19 +190,12 @@ struct PhotoCardView: View {
         .padding(.vertical, 3)
         .background(.ultraThinMaterial, in: Capsule())
     }
-
-    private func toggleSelection() {
-        if appState.selectedPhotoIDs.contains(photo.id) {
-            appState.selectedPhotoIDs.remove(photo.id)
-        } else {
-            appState.selectedPhotoIDs.insert(photo.id)
-        }
-    }
 }
 
 // MARK: - ThumbnailView
 
 struct ThumbnailView: View {
+    @Environment(AppState.self) private var appState
     let url: URL
     let size: CGFloat
     var contentMode: ContentMode = .fit
@@ -200,10 +221,17 @@ struct ThumbnailView: View {
                     .overlay { Image(systemName: "photo").foregroundStyle(.quaternary) }
             }
         }
-        .task(id: url) {
+        .task(id: LoadID(url: url, revision: appState.imageRevisions[url] ?? 0)) {
             isLoading = true
-            image = await ThumbnailService.shared.thumbnail(for: url, size: size)
+            let loaded = await ThumbnailService.shared.thumbnail(for: url, size: size)
+            guard !Task.isCancelled else { return }
+            image = loaded
             isLoading = false
         }
+    }
+
+    private struct LoadID: Equatable {
+        let url: URL
+        let revision: Int
     }
 }

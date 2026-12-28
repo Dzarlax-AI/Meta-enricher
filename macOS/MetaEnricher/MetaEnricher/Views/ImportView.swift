@@ -5,7 +5,9 @@ struct ImportView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var sdCards: [URL] = []
+    @State private var isScanningCards = false
     @State private var selectedCard: URL? = nil
+    @State private var selectedSource: URL? = nil
     @State private var destinationPath = ""
     @State private var selectedSchema: ImportSchema = .metaEnricher
     @State private var progress: ImportProgress? = nil
@@ -27,6 +29,7 @@ struct ImportView: View {
                             .font(.title3)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
             }
             .padding([.horizontal, .top], 20)
@@ -57,30 +60,55 @@ struct ImportView: View {
     @ViewBuilder
     private var cardPickerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SD Card")
+            Text("Source")
                 .font(.headline)
 
-            if sdCards.isEmpty {
+            if isScanningCards {
                 HStack(spacing: 8) {
                     ProgressView().scaleEffect(0.7)
                     Text("Scanning for SD cards…")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+            } else if sdCards.isEmpty {
+                Text("No card auto-detected. Choose an SD card root or DCIM folder manually.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             } else {
                 Picker("SD Card", selection: $selectedCard) {
+                    Text("No auto-detected card").tag(URL?.none)
                     ForEach(sdCards, id: \.self) { card in
                         Text(card.lastPathComponent).tag(Optional(card))
                     }
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
+                .onChange(of: selectedCard) { _, newValue in
+                    if newValue != nil { selectedSource = nil }
+                }
             }
 
-            Button("Refresh") { scanForCards() }
-                .buttonStyle(.borderless)
+            if let source = selectedSource {
+                LabeledContent("Manual source") {
+                    Text(source.path)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 10) {
+                Button("Choose Source…") { browseSource() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                Button("Refresh") { scanForCards() }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -114,10 +142,11 @@ struct ImportView: View {
 
                 Picker("Schema", selection: $selectedSchema) {
                     ForEach(ImportSchema.allCases) { schema in
-                        Text(schema.rawValue).tag(schema)
+                        Text(verbatim: schema.title).tag(schema)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
+                .fixedSize()
                 .labelsHidden()
 
                 Text(selectedSchema.description)
@@ -141,7 +170,7 @@ struct ImportView: View {
                     Task { await startImport() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(selectedCard == nil || destinationPath.isEmpty)
+                .disabled(importSource == nil || destinationPath.isEmpty)
             }
             .padding(20)
         }
@@ -155,11 +184,11 @@ struct ImportView: View {
             Spacer()
 
             VStack(spacing: 12) {
-                ProgressView(value: prog.total > 0 ? Double(prog.copied) / Double(prog.total) : 0)
+                ProgressView(value: prog.total > 0 ? Double(prog.copied + prog.failed) / Double(prog.total) : 0)
                     .progressViewStyle(.linear)
 
                 HStack {
-                    Text(prog.currentFile.isEmpty ? "Preparing…" : prog.currentFile)
+                    Text(verbatim: prog.currentFile.isEmpty ? String(localized: "Preparing…") : prog.currentFile)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -188,8 +217,14 @@ struct ImportView: View {
                 Spacer()
                 Button("Cancel Import") {
                     importTask?.cancel()
-                    isImporting = false
-                    progress = nil
+                    progress = ImportProgress(
+                        total: prog.total,
+                        copied: prog.copied,
+                        currentFile: String(localized: "Cancelling…"),
+                        done: false,
+                        error: nil,
+                        failed: prog.failed
+                    )
                 }
                 .foregroundStyle(.red)
             }
@@ -207,7 +242,7 @@ struct ImportView: View {
                 .font(.system(size: 52))
                 .foregroundStyle(prog.error != nil ? .orange : .green)
 
-            Text(prog.error != nil ? "Import Completed with Warnings" : "Import Complete")
+            Text(doneTitle(for: prog))
                 .font(.title3)
                 .fontWeight(.semibold)
 
@@ -231,6 +266,7 @@ struct ImportView: View {
                     progress = nil
                     isImporting = false
                     selectedCard = nil
+                    selectedSource = nil
                     scanForCards()
                 }
                 .buttonStyle(.bordered)
@@ -250,12 +286,43 @@ struct ImportView: View {
 
     // MARK: - Actions
 
+    private var importSource: URL? {
+        selectedSource ?? selectedCard
+    }
+
     private func scanForCards() {
+        isScanningCards = true
         Task {
             let cards = await ImportService.shared.findSDCards()
             sdCards = cards
-            if selectedCard == nil { selectedCard = cards.first }
+            isScanningCards = false
+            if selectedCard == nil, selectedSource == nil { selectedCard = cards.first }
         }
+    }
+
+    private func browseSource() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = String(localized: "Choose an SD card root folder or its DCIM folder")
+        panel.prompt = String(localized: "Select")
+        panel.directoryURL = URL(filePath: "/Volumes")
+        if panel.runModal() == .OK, let url = panel.url {
+            selectedSource = url
+            selectedCard = nil
+        }
+    }
+
+    private func requestAccess(to card: URL) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = card
+        panel.message = String(localized: "macOS needs your permission to read this card. Click Allow Access to continue.")
+        panel.prompt = String(localized: "Allow Access")
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private func browseDestination() {
@@ -263,8 +330,8 @@ struct ImportView: View {
         panel.canChooseDirectories  = true
         panel.canChooseFiles        = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose import destination folder"
-        panel.prompt  = "Select"
+        panel.message = String(localized: "Choose import destination folder")
+        panel.prompt  = String(localized: "Select")
         if let root = appState.cameraRoot {
             panel.directoryURL = root
         }
@@ -276,12 +343,24 @@ struct ImportView: View {
 
     @MainActor
     private func startImport() async {
-        guard let card = selectedCard, !destinationPath.isEmpty else { return }
+        guard var source = importSource, !destinationPath.isEmpty else { return }
+        if selectedSource == nil, !ImportService.shared.canRead(source) {
+            guard let granted = requestAccess(to: source) else { return }
+            source = granted
+        }
         let destination = URL(filePath: destinationPath)
         isImporting = true
+        progress = ImportProgress(total: 0, copied: 0, currentFile: "", done: false, error: nil)
 
-        importTask = Task {
-            await ImportService.shared.importFiles(from: card, to: destination, schema: selectedSchema) { prog in
+        importTask = Task { [source] in
+            let sourceAccess = source.startAccessingSecurityScopedResource()
+            let destinationAccess = destination.startAccessingSecurityScopedResource()
+            defer {
+                if sourceAccess { source.stopAccessingSecurityScopedResource() }
+                if destinationAccess { destination.stopAccessingSecurityScopedResource() }
+            }
+
+            await ImportService.shared.importFiles(from: source, to: destination, schema: selectedSchema) { prog in
                 Task { @MainActor in
                     self.progress = prog
                     if prog.done { self.isImporting = false }
@@ -290,5 +369,11 @@ struct ImportView: View {
         }
 
         await importTask?.value
+    }
+
+    private func doneTitle(for progress: ImportProgress) -> LocalizedStringKey {
+        if progress.cancelled { return "Import Cancelled" }
+        if progress.error != nil { return "Import Completed with Warnings" }
+        return "Import Complete"
     }
 }

@@ -14,7 +14,7 @@ Meta enricher/
 
 ## macOS app (`macOS/MetaEnricher/`)
 
-Built with Swift + SwiftUI using `@Observable`. Targets macOS 26+. No external dependencies — uses only system frameworks (SwiftUI, ImageIO, UniformTypeIdentifiers).
+Built with Swift + SwiftUI using `@Observable`. Targets macOS 26+ on Apple Silicon. No external dependencies — uses only system frameworks (SwiftUI, ImageIO, UniformTypeIdentifiers).
 
 ### Commands
 
@@ -28,7 +28,7 @@ open macOS/MetaEnricher/MetaEnricher.xcodeproj   # Open in Xcode
 **Prerequisites:**
 ```bash
 ollama serve                    # Ollama must be running locally
-ollama pull qwen2.5vl           # Pull the default vision model
+ollama pull qwen3-vl:8b         # Pull the default vision model
 ```
 
 ### Architecture
@@ -43,13 +43,16 @@ ollama pull qwen2.5vl           # Pull the default vision model
 
 **Sandbox & file access**: The app is sandboxed (`com.apple.security.app-sandbox`). User-selected folders are persisted via security-scoped bookmarks (`AppState.saveBookmark` / `restoreBookmark`) — never plain paths.
 
-**AI enrichment flow**: `OllamaService` resizes photo (max 1280px) → base64 JPEG (85%) → POST to Ollama `/api/generate` with JSON format → `ExifService` writes IPTC/XMP/TIFF tags via native `CGImageMetadata` (lossless). Location priority: embedded GPS → reverse geocode (Nominatim) → AI guess.
+**AI engines**: `AppState.aiEngine` is Apple's on-device model (`AppleModelService`, photos need macOS 27) or Ollama. `withPermissionToSendPhotos` asks before the first photo goes to another computer; start every enrichment through it.
+
+**Ollama flow**: `OllamaService` resizes photo (max 1280px) → base64 JPEG (85%) → POST to Ollama `/api/generate` with JSON format → `ExifService` writes IPTC/XMP/TIFF tags via native `CGImageMetadata` (lossless). Location priority: embedded GPS → reverse geocode (Nominatim) → AI guess.
 
 **Metadata tags written** (via `ExifService.writeMeta`):
 - IPTC: ObjectName, CaptionAbstract, Keywords, City, CountryPrimaryLocationName, Byline, Copyright
 - XMP DC: title, description, subject, creator, rights
 - TIFF: Artist, Copyright, Orientation
-- GPS: Latitude/Longitude with N/S/E/W refs
+
+GPS is only read. ImageIO drops most vendors' MakerNote on write, so `ExifBlock` puts the original EXIF block back.
 
 **Onboarding**: Multi-step wizard in `OnboardingView`. Supports two library schemas — `metaEnricher` (fixed subfolder names) and `custom` (user-defined subfolder name).
 
@@ -70,8 +73,10 @@ All settings via UI + UserDefaults (no env vars):
 
 | Setting | Default | UserDefaults key |
 |---------|---------|------------------|
+| AI | Apple Intelligence if it is ready on a new setup, otherwise Ollama | `aiProvider` |
 | Ollama URL | `http://localhost:11434` | `ollamaURL` |
-| Ollama Model | `qwen2.5vl` | `ollamaModel` |
+| Ollama API key | _(none)_ | Keychain, one per server (`APIKeyStore`) |
+| Ollama Model | `qwen3-vl:8b` (`qwen2.5vl` for setups older than this default) | `ollamaModel` |
 | Camera root | _(user selects)_ | `cameraRootBookmark` (security-scoped) |
 
 ### Troubleshooting
@@ -79,7 +84,7 @@ All settings via UI + UserDefaults (no env vars):
 - **Ollama not connecting**: Check `ollama serve` is running. App uses `com.apple.security.network.client` entitlement for localhost access. Timeout: 120s request, 300s resource.
 - **EXIF write fails**: `ExifService` writes to temp file then atomic replace via `FileManager.replaceItemAt()`. If folder is read-only, the write will fail silently. Check folder permissions.
 - **Sandbox bookmark stale**: If camera root stops working after macOS update, re-select the folder via Settings. Stale bookmarks are auto-detected on resolve.
-- **exiftool fallback**: Batch metadata reads use exiftool at `/opt/homebrew/bin/exiftool` or `/usr/local/bin/exiftool`. Install via `brew install exiftool` if missing.
+- **SD card visible but unreadable**: the sandbox lets the app see `/Volumes/<card>/DCIM` but not read it. `ImportView` asks for access through an open panel; no entitlement grants it.
 
 ---
 

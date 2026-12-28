@@ -1,17 +1,18 @@
 import SwiftUI
 import Foundation
 
-enum ViewMode: String, CaseIterable {
+nonisolated enum ViewMode: String, CaseIterable, Sendable {
     case edited = "Edited"
     case originals = "Originals"
 }
 
-enum LibrarySchema: String {
+nonisolated enum LibrarySchema: String, Sendable {
     case metaEnricher = "metaEnricher"
     case custom       = "custom"
 }
 
 @Observable
+@MainActor
 final class AppState {
     // Onboarding
     var hasCompletedOnboarding: Bool = UserDefaults.standard.bool(forKey: "hasCompletedOnboarding")
@@ -21,6 +22,11 @@ final class AppState {
         return URL(filePath: p)
     }()
     var picksFolderName: String = UserDefaults.standard.string(forKey: "picksFolderName") ?? "Edited export"
+    /// The custom name stays in settings after switching back to the built-in schema.
+    var effectivePicksFolderName: String { librarySchema == .custom ? picksFolderName : "Edited export" }
+
+    /// A custom library without a picks folder: photos with a rating are the picks.
+    var picksAreRatedPhotos: Bool { librarySchema == .custom && picksFolderName.isEmpty }
 
     // Settings
     var cameraRoot: URL? {
@@ -31,8 +37,17 @@ final class AppState {
             Task { await loadSessions() }
         }
     }
-    var ollamaURL: String = UserDefaults.standard.string(forKey: "ollamaURL") ?? "http://localhost:11434"
-    var ollamaModel: String = UserDefaults.standard.string(forKey: "ollamaModel") ?? "qwen2.5vl"
+    var aiProvider = AppState.initialProvider(
+        stored: UserDefaults.standard.string(forKey: "aiProvider"),
+        isSetUp: UserDefaults.standard.bool(forKey: "hasCompletedOnboarding"),
+        apple: AppleModelService.status
+    )
+    private(set) var ollamaServer = OllamaServer(
+        url: UserDefaults.standard.string(forKey: "ollamaURL") ?? "http://localhost:11434"
+    )
+    var ollamaModel: String = UserDefaults.standard.string(forKey: "ollamaModel")
+        // Users who set the app up before the default changed keep the model they have
+        ?? (UserDefaults.standard.bool(forKey: "hasCompletedOnboarding") ? "qwen2.5vl" : "qwen3-vl:8b")
     var defaultCreator: String = UserDefaults.standard.string(forKey: "defaultCreator") ?? ""
     var defaultCopyright: String = UserDefaults.standard.string(forKey: "defaultCopyright") ?? ""
 
@@ -44,17 +59,34 @@ final class AppState {
     var photos: [Photo] = []
     var selectedPhoto: Photo?
     var selectedPhotoIDs: Set<String> = []
-    var viewMode: ViewMode = .edited
+    private(set) var viewMode: ViewMode = .edited
+    private var isShowingOriginalsAutomatically = false
     var isLoadingPhotos = false
+    private var photoLoad: Task<[Photo], Never>?
+
+    // Unsaved inspector edits, by photo id. `unsavedIDs` changes less often than the drafts.
+    var drafts: [String: PhotoDraft] = [:]
+    var unsavedIDs: Set<String> = []
+    @ObservationIgnored var saves: [String: Task<Void, Error>] = [:]
+
+    /// Bumped when file contents change, so views that read files directly reload.
+    private(set) var metadataRevision = 0
+    private(set) var imageRevisions: [URL: Int] = [:]
 
     // UI state
     var showSettings = false
     var showImport = false
+    var showAISetup = false
     var showFullscreen = false
     var fullscreenPhoto: Photo?
 
     // Enrichment
+    let ollama = OllamaSetup()
+    var pendingSend: PendingSend?
     var enrichingIDs: Set<String> = []
+    var bulkEnrichment: BulkEnrichment?
+    var bulkEnrichmentReport: BulkEnrichment?
+    var bulkEnrichmentTask: Task<Void, Never>?
 
     // Session notes (context for AI enrichment)
     var sessionNotes: String = "" {
@@ -64,7 +96,10 @@ final class AppState {
         }
     }
 
-    init() {
+    /// Tests pass false: they run in the app's own container and must not touch the user's library.
+    init(restoresLibrary: Bool = true) {
+        guard restoresLibrary else { return }
+        ollamaServer = OllamaServer(url: ollamaServer.url, apiKey: APIKeyStore.key(for: ollamaServer.url))
         cameraRoot = Self.restoreBookmark(key: "cameraRootBookmark")
         Task { await loadSessions() }
     }
@@ -104,27 +139,85 @@ final class AppState {
         return url
     }
 
-    @MainActor
+    func useServer(_ server: OllamaServer) throws {
+        guard server.host != nil else { throw OllamaError.invalidURL }
+        guard server.apiKey.isEmpty || server.canSendKey else { throw OllamaError.insecureKey }
+        try APIKeyStore.save(server.apiKey, for: server.url)
+        ollamaServer = server
+        UserDefaults.standard.set(server.url, forKey: "ollamaURL")
+    }
+
     func loadSessions() async {
         guard let root = cameraRoot else { sessions = []; return }
-        sessions = await PhotoScanner.shared.findSessions(in: root)
+        let found = await PhotoScanner.shared.findSessions(
+            in: root,
+            schema: librarySchema,
+            picksFolderName: picksFolderName
+        )
+        guard root == cameraRoot else { return }  // the library was switched meanwhile
+        sessions = found
+
+        // Keep the selection on the refreshed value; a session from another library is dropped
+        if let selected = selectedSession {
+            selectedSession = found.first { $0.id == selected.id }
+            if selectedSession == nil { clearPhotos() }
+        }
     }
 
-    @MainActor
+    private func clearPhotos() {
+        photoLoad?.cancel()
+        photoLoad = nil
+        isLoadingPhotos = false
+        photos = []
+        clearSelection()
+    }
+
     func selectSession(_ session: PhotoSession) async {
+        // A session without edited photos would open empty, so show its originals
+        if isShowingOriginalsAutomatically { viewMode = .edited }
+        isShowingOriginalsAutomatically = !picksAreRatedPhotos
+            && viewMode == .edited && session.editedCount == 0 && session.originalsCount > 0
+        if isShowingOriginalsAutomatically { viewMode = .originals }
+        await loadPhotos(of: session, showsOriginalsIfNoneRated: true)
+    }
+
+    func setViewMode(_ mode: ViewMode) async {
+        isShowingOriginalsAutomatically = false
+        viewMode = mode
+        if let session = selectedSession { await loadPhotos(of: session) }
+    }
+
+    private func loadPhotos(of session: PhotoSession, showsOriginalsIfNoneRated: Bool = false) async {
+        clearPhotos()
         selectedSession = session
-        selectedPhotoIDs = []
-        selectedPhoto = nil
         sessionNotes = UserDefaults.standard.string(forKey: "sessionNotes_\(session.id)") ?? ""
         isLoadingPhotos = true
-        photos = await PhotoScanner.shared.loadPhotos(in: session, mode: viewMode)
-        isLoadingPhotos = false
-    }
 
-    @MainActor
-    func reloadCurrentSession() async {
-        guard let session = selectedSession else { return }
-        await selectSession(session)
+        let load = Task { [viewMode, librarySchema, picksFolderName] in
+            await PhotoScanner.shared.loadPhotos(
+                in: session,
+                mode: viewMode,
+                schema: librarySchema,
+                picksFolderName: picksFolderName
+            )
+        }
+        photoLoad = load
+        let loaded = await load.value
+        guard photoLoad == load else { return }  // another session was selected meanwhile
+        if picksAreRatedPhotos && viewMode == .edited {
+            let picks = loaded.filter(\.isRated)
+            if picks.isEmpty && showsOriginalsIfNoneRated {
+                isShowingOriginalsAutomatically = true
+                viewMode = .originals
+                photos = loaded
+            } else {
+                photos = picks
+            }
+        } else {
+            photos = loaded
+        }
+        isLoadingPhotos = false
+        loaded.forEach(rebaseDraft)
     }
 
     func pickCameraRoot() {
@@ -132,8 +225,8 @@ final class AppState {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Select your photo library root folder"
-        panel.prompt = "Select"
+        panel.message = String(localized: "Select your photo library root folder")
+        panel.prompt = String(localized: "Select")
         if panel.runModal() == .OK {
             cameraRoot = panel.url
         }
@@ -146,5 +239,15 @@ final class AppState {
         if selectedPhoto?.id == updated.id {
             selectedPhoto = updated
         }
+        if picksAreRatedPhotos && viewMode == .edited && !updated.isRated {
+            deselect(updated)
+            photos.removeAll { $0.id == updated.id }
+        }
+        rebaseDraft(onto: updated)
+        metadataRevision += 1
+    }
+
+    func imageDidChange(at url: URL) {
+        imageRevisions[url, default: 0] += 1
     }
 }

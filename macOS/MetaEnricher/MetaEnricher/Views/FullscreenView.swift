@@ -9,6 +9,7 @@ struct FullscreenView: View {
     @State private var thumbImage:   NSImage? = nil
     @State private var fullImage:    NSImage? = nil
     @State private var isLoadingFull = false
+    @State private var rotationError: String?
     @FocusState private var isFocused: Bool
 
     // Zoom & pan
@@ -161,9 +162,18 @@ struct FullscreenView: View {
         .task(id: photo.id) { await loadImages() }
         .onChange(of: photo.id) { _, _ in
             fullImage = nil
+            previewImage = nil
+            thumbImage = nil
             isLoadingFull = false
             resetZoom()
         }
+        .alert(
+            "Could not rotate the photo",
+            isPresented: Binding(get: { rotationError != nil }, set: { if !$0 { rotationError = nil } }),
+            presenting: rotationError
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text(verbatim: $0) }
         .onChange(of: zoomScale) { _, newScale in
             if newScale > 1.5 && fullImage == nil && !isLoadingFull {
                 Task { await loadFullImage() }
@@ -234,6 +244,7 @@ struct FullscreenView: View {
                     .background(.ultraThinMaterial, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Previous photo")
             .disabled(prevPhoto == nil)
 
             VStack(spacing: 2) {
@@ -264,6 +275,7 @@ struct FullscreenView: View {
                     .background(.ultraThinMaterial, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Next photo")
             .disabled(nextPhoto == nil)
         }
         .padding(.horizontal, 24)
@@ -283,8 +295,13 @@ struct FullscreenView: View {
         return appState.photos[idx + 1]
     }
 
-    private func navigatePrev() { if let p = prevPhoto { appState.fullscreenPhoto = p } }
-    private func navigateNext() { if let p = nextPhoto { appState.fullscreenPhoto = p } }
+    private func navigatePrev() { if let p = prevPhoto { show(p) } }
+    private func navigateNext() { if let p = nextPhoto { show(p) } }
+
+    private func show(_ photo: Photo) {
+        appState.fullscreenPhoto = photo
+        appState.select(photo)
+    }
 
     private func dismiss() {
         appState.showFullscreen  = false
@@ -293,9 +310,16 @@ struct FullscreenView: View {
 
     // MARK: - Image Loading
 
+    /// False once the user has moved on; a late image must not replace the current photo's.
+    private var isCurrent: Bool { appState.fullscreenPhoto?.id == photo.id }
+
     private func loadImages() async {
-        thumbImage   = await ThumbnailService.shared.thumbnail(for: photo.url, size: 400)
-        previewImage = await ThumbnailService.shared.thumbnail(for: photo.url, size: 1600)
+        let thumb = await ThumbnailService.shared.thumbnail(for: photo.url, size: 400)
+        guard isCurrent else { return }
+        thumbImage = thumb
+        let preview = await ThumbnailService.shared.thumbnail(for: photo.url, size: 1600)
+        guard isCurrent else { return }
+        previewImage = preview
     }
 
     private func loadFullImage() async {
@@ -305,6 +329,7 @@ struct FullscreenView: View {
         let image = await Task.detached(priority: .userInitiated) {
             NSImage(contentsOf: url)
         }.value
+        guard isCurrent else { return }
         fullImage = image
         isLoadingFull = false
     }
@@ -316,9 +341,12 @@ struct FullscreenView: View {
             do {
                 try await ExifService.shared.rotateOrientation(url: photo.url, clockwise: clockwise)
             } catch {
-                print("[FullscreenView] Rotation failed: \(error.localizedDescription)")
+                rotationError = error.localizedDescription
+                return
             }
             await ThumbnailService.shared.invalidate(url: photo.url)
+            appState.imageDidChange(at: photo.url)
+            guard isCurrent else { return }
             previewImage = nil
             thumbImage   = nil
             fullImage    = nil

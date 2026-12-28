@@ -60,20 +60,23 @@ Requires Windows 10 (1809) or later.
 
 ### macOS
 
-Open `macOS/MetaEnricher/MetaEnricher.xcodeproj` in Xcode and ⌘R to build & run, or grab a build from a future release. Requires macOS 26 or later.
+Open `macOS/MetaEnricher/MetaEnricher.xcodeproj` in Xcode and ⌘R to build & run, or grab a build from a future release. Requires macOS 26 or later on a Mac with Apple Silicon.
 
 ### AI backend
 
-MetaEnricher needs a vision model to enrich photos. Two options:
+MetaEnricher needs a vision model to enrich photos. The options:
+
+**Apple Intelligence (macOS 27 or later):** nothing to install. Apple's on-device model describes photos on Macs with Apple Intelligence turned on. Ollama models are slower but usually more detailed.
 
 **Local (private, free, requires GPU):**
 ```bash
 # https://ollama.com — install Ollama, then pull a vision model
-ollama pull qwen2.5vl
+ollama pull qwen3-vl:8b   # macOS
+ollama pull qwen2.5vl     # Windows
 ollama serve
 ```
 
-**Cloud (works without GPU):** sign up for an [Ollama Cloud](https://ollama.com) account, enter your API key in MetaEnricher settings.
+**Cloud (works without GPU):** sign up for an [Ollama Cloud](https://ollama.com) account and enter your API key in MetaEnricher settings. On macOS, set the server to `https://ollama.com`; a vision model such as `gemma4:31b` works.
 
 ---
 
@@ -95,7 +98,7 @@ CAMERA_ROOT/
 ## Setup
 
 1. Launch MetaEnricher
-2. Complete the onboarding wizard — pick your library root folder and configure the AI backend (local Ollama or Ollama Cloud)
+2. Complete the onboarding wizard — pick your library root folder and configure the AI backend (Apple Intelligence, local Ollama or Ollama Cloud)
 3. Select a session from the sidebar
 4. Click **Enrich** on any photo or use **Enrich All** for the whole session
 
@@ -105,9 +108,9 @@ Default creator name and copyright notice can be set in **Settings** and will be
 
 ## Privacy
 
-MetaEnricher stores no data remotely. By default it talks only to your **local** Ollama instance and to **OpenStreetMap's Nominatim** for reverse geocoding (coordinates → city/country name, no images sent).
+MetaEnricher stores no data remotely. By default AI runs on your computer (Apple Intelligence or your **local** Ollama), and the app talks only to **OpenStreetMap's Nominatim** for reverse geocoding (coordinates → city/country name, no images sent).
 
-If you opt into **Ollama Cloud** mode, photo thumbnails are sent to Ollama's servers for processing — Ollama's privacy policy applies. Your API key is stored locally only.
+If you opt into **Ollama Cloud** mode, reduced copies of your photos and their metadata are sent to Ollama's servers for processing — Ollama's privacy policy applies. The macOS app asks before the first photo is sent. Your API key is stored locally only.
 
 See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full policy.
 
@@ -117,5 +120,5 @@ See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the full policy.
 
 | Platform | Status |
 |----------|--------|
-| macOS 26+ | Available (build from source) |
+| macOS 26+ (Apple Silicon) | Available (build from source) |
 | Windows 10 (1809) / 11 | Available — portable .zip + MSIX |

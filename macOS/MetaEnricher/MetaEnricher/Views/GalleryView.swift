@@ -6,6 +6,10 @@ struct GalleryView: View {
     @FocusState private var isFocused: Bool
 
     @State private var columnCount = 3
+    @State private var width: CGFloat = 1000
+
+    /// In a narrow window, show fewer columns than chosen so that photos stay recognisable.
+    private var visibleColumns: Int { min(columnCount, max(1, Int(width / 130))) }
 
     // columnCount → slider value: more columns = smaller photos (higher slider = larger = fewer columns)
     private var sliderValue: Binding<Double> {
@@ -30,9 +34,11 @@ struct GalleryView: View {
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
-        .onKeyPress(.leftArrow)  { navigatePrev(); return .handled }
-        .onKeyPress(.rightArrow) { navigateNext(); return .handled }
-        .onKeyPress(.escape)     { appState.selectedPhotoIDs = []; return .handled }
+        .onKeyPress(.leftArrow)  { appState.moveSelection(by: -1); return .handled }
+        .onKeyPress(.rightArrow) { appState.moveSelection(by: 1); return .handled }
+        .onKeyPress(.upArrow)    { appState.moveSelection(by: -visibleColumns); return .handled }
+        .onKeyPress(.downArrow)  { appState.moveSelection(by: visibleColumns); return .handled }
+        .onKeyPress(.escape)     { appState.clearSelection(); return .handled }
         .background {
             Group {
                 Button("") { withAnimation(.easeInOut(duration: 0.2)) { columnCount = max(2, columnCount - 1) } }
@@ -46,6 +52,7 @@ struct GalleryView: View {
             }
             .opacity(0)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .onAppear { isFocused = true }
     }
 
@@ -54,7 +61,7 @@ struct GalleryView: View {
     private var galleryGrid: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 16) {
-                ForEach(0..<columnCount, id: \.self) { col in
+                ForEach(0..<visibleColumns, id: \.self) { col in
                     LazyVStack(spacing: 16) {
                         ForEach(photosForColumn(col)) { photo in
                             PhotoCardView(photo: photo)
@@ -79,7 +86,7 @@ struct GalleryView: View {
 
     private func photosForColumn(_ col: Int) -> [Photo] {
         appState.photos.enumerated()
-            .filter { $0.offset % columnCount == col }
+            .filter { $0.offset % visibleColumns == col }
             .map(\.element)
     }
 
@@ -92,13 +99,16 @@ struct GalleryView: View {
             } label: {
                 Image(systemName: "minus")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 16, height: 16)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Smaller thumbnails")
             .disabled(columnCount >= 6)
 
             Slider(value: sliderValue, in: 1...5, step: 1)
                 .frame(width: 80)
+                .accessibilityLabel("Thumbnail size")
                 .onChange(of: sliderValue.wrappedValue) { _, _ in
                     // animation handled by binding
                 }
@@ -108,9 +118,11 @@ struct GalleryView: View {
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 16, height: 16)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Larger thumbnails")
             .disabled(columnCount <= 2)
         }
         .padding(.horizontal, 10)
@@ -129,6 +141,7 @@ struct GalleryView: View {
             Label("AI Context", systemImage: "sparkles")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Color.appAmber)
+                .lineLimit(1)
 
             TextField("Describe the session: location, event, shooting style — helps AI write better metadata", text: $appState.sessionNotes)
                 .textFieldStyle(.plain)
@@ -175,21 +188,5 @@ struct GalleryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(white: 0.15))
-    }
-
-    // MARK: - Keyboard Navigation
-
-    private func navigatePrev() {
-        guard let current = appState.selectedPhoto,
-              let idx = appState.photos.firstIndex(where: { $0.id == current.id }),
-              idx > 0 else { return }
-        appState.selectedPhoto = appState.photos[idx - 1]
-    }
-
-    private func navigateNext() {
-        guard let current = appState.selectedPhoto,
-              let idx = appState.photos.firstIndex(where: { $0.id == current.id }),
-              idx < appState.photos.count - 1 else { return }
-        appState.selectedPhoto = appState.photos[idx + 1]
     }
 }

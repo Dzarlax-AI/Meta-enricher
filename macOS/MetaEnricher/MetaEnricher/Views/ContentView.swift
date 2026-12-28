@@ -15,10 +15,14 @@ struct ContentView: View {
         } detail: {
             if appState.selectedSession != nil {
                 GalleryView()
+                    .frame(minWidth: 280)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if let progress = appState.bulkEnrichment { enrichmentBar(progress) }
+                    }
                     .inspector(isPresented: $inspectorPresented) {
                         if appState.selectedPhotoIDs.count > 1 {
                             BulkInspectorView { fields in
-                                await enrichSelected(fields: fields)
+                                enrichSelected(fields: fields)
                             }
                             .inspectorColumnWidth(min: 280, ideal: 320, max: 420)
                         } else if let photo = appState.selectedPhoto {
@@ -52,29 +56,59 @@ struct ContentView: View {
                         titleVisibility: .visible,
                         presenting: enrichConflict
                     ) { conflict in
-                        Button("Overwrite All") {
-                            Task { await performEnrich(conflict.photos, fields: conflict.fields, overwrite: true) }
-                        }
                         Button("Fill Empty Only") {
-                            Task { await performEnrich(conflict.photos, fields: conflict.fields, overwrite: false) }
+                            appState.startBulkEnrichment(conflict.photos, fields: conflict.fields, overwrite: false)
+                        }
+                        .keyboardShortcut(.defaultAction)
+                        Button("Overwrite All", role: .destructive) {
+                            appState.startBulkEnrichment(conflict.photos, fields: conflict.fields, overwrite: true)
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: { conflict in
-                        let fieldNames = conflict.fields
-                            .sorted { $0.displayName < $1.displayName }
+                        let fields = EnrichField.allCases
+                            .filter(conflict.filledFields.contains)
                             .map(\.displayName)
-                            .joined(separator: ", ")
-                        let n = conflict.conflictCount
-                        let total = conflict.photos.count
-                        if n == total {
-                            Text("\(n == 1 ? "This photo" : "All \(n) photos") already \(n == 1 ? "has" : "have") \(fieldNames) filled in.")
+                            .formatted(.list(type: .and))
+                        if conflict.photos.count == 1 {
+                            Text("Already filled in: \(fields).")
                         } else {
-                            Text("\(n) of \(total) photos already have \(fieldNames) filled in.")
+                            Text("\(conflict.conflictCount) of \(conflict.photos.count) photos already have some of these fields: \(fields).")
                         }
                     }
             } else {
                 emptyState
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if let progress = appState.bulkEnrichment { enrichmentBar(progress) }
+                    }
             }
+        }
+        .alert(
+            "Some photos were not enriched",
+            isPresented: Binding(
+                get: { appState.bulkEnrichmentReport != nil },
+                set: { if !$0 { appState.bulkEnrichmentReport = nil } }
+            ),
+            presenting: appState.bulkEnrichmentReport
+        ) { report in
+            if report.setupProblem != nil {
+                Button("Set Up AI…") { appState.showAISetup = true }
+            }
+            Button("OK", role: .cancel) {}
+        } message: { report in
+            Text(verbatim: reportText(report))
+        }
+        .alert(
+            "Send photos to \(appState.pendingSend?.host ?? "")?",
+            isPresented: Binding(
+                get: { appState.pendingSend != nil },
+                set: { if !$0 { appState.pendingSend = nil } }
+            ),
+            presenting: appState.pendingSend
+        ) { pending in
+            Button("Send Photos") { appState.approve(pending) }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text("AI runs on this server, not on your Mac. It receives a reduced copy of each photo you enrich, your session notes and the photo's title, description, keywords and location. You are asked once for each server.")
         }
         .sheet(isPresented: Bindable(appState).showImport) {
             ImportView()
@@ -84,6 +118,12 @@ struct ContentView: View {
             SettingsView()
                 .environment(appState)
         }
+        .sheet(isPresented: Bindable(appState).showAISetup) {
+            AISetupSheet()
+                .environment(appState)
+        }
+        .accessibilityHidden(appState.showFullscreen)
+        .toolbar(appState.showFullscreen ? .hidden : .automatic, for: .windowToolbar)
         .overlay {
             if appState.showFullscreen, let photo = appState.fullscreenPhoto {
                 FullscreenView(photo: photo)
@@ -99,31 +139,30 @@ struct ContentView: View {
         @Bindable var appState = appState
 
         ToolbarItem(placement: .navigation) {
-            Picker("View", selection: Bindable(appState).viewMode) {
+            Picker("View", selection: Binding(
+                get: { appState.viewMode },
+                set: { mode in Task { await appState.setViewMode(mode) } }
+            )) {
                 Text("Edited").tag(ViewMode.edited)
                 Text("Originals").tag(ViewMode.originals)
             }
             .pickerStyle(.segmented)
-            .frame(width: 160)
-            .onChange(of: appState.viewMode) { _, _ in
-                Task { await appState.reloadCurrentSession() }
-            }
+            .fixedSize()
         }
 
         ToolbarItem(placement: .primaryAction) {
             Button {
-                Task { await enrichSelected() }
+                enrichSelected()
             } label: {
-                Label("Enrich Selected", systemImage: "sparkles")
+                Label("Enrich and Save", systemImage: "sparkles")
             }
-            .disabled(appState.selectedPhotoIDs.isEmpty && appState.selectedPhoto == nil)
-            .help("Enrich selected photos with AI")
+            .disabled(appState.isBulkEnriching || appState.selectedPhotoIDs.isEmpty)
+            .help("Fill in the selected photos with AI and save to the files right away")
         }
 
         ToolbarItem(placement: .primaryAction) {
             Button {
-                let ids = Set(appState.photos.map(\.id))
-                appState.selectedPhotoIDs = ids
+                appState.selectAllPhotos()
             } label: {
                 Label("Select All", systemImage: "checkmark.circle")
             }
@@ -182,118 +221,60 @@ struct ContentView: View {
 
     // MARK: - Enrichment
 
-    private func enrichSelected() async {
-        await enrichSelected(fields: Set(EnrichField.allCases))
+    private func enrichmentBar(_ progress: BulkEnrichment) -> some View {
+        HStack(spacing: 12) {
+            ProgressView(value: Double(progress.processed), total: Double(progress.total))
+                .frame(minWidth: 60, maxWidth: 160)
+            Text("\(progress.processed) of \(progress.total)")
+                .font(.caption.monospacedDigit())
+                .fixedSize()
+            Text(verbatim: progress.currentFile)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+            Button("Cancel") { appState.cancelBulkEnrichment() }
+                .controlSize(.small)
+                .fixedSize()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
-    private func enrichSelected(fields: Set<EnrichField>) async {
-        let photos = resolvePhotosToEnrich()
+    private func reportText(_ report: BulkEnrichment) -> String {
+        let done = report.processed - report.failures.count
+        var lines = [String(localized: "\(done) of \(report.total) photos enriched.")]
+        if let problem = report.setupProblem { return lines[0] + "\n" + problem }
+        lines += report.failures.prefix(5).map { "\($0.fileName): \($0.message.prefix(200))" }
+        if report.failures.count > 5 { lines.append("…") }
+        return lines.joined(separator: "\n")
+    }
+
+    private func enrichSelected() {
+        enrichSelected(fields: Set(EnrichField.allCases))
+    }
+
+    private func enrichSelected(fields: Set<EnrichField>) {
+        let photos = appState.photos.filter { appState.selectedPhotoIDs.contains($0.id) }
         guard !photos.isEmpty else { return }
 
-        let conflictCount = photos.filter { hasMetadataConflict($0, fields: fields) }.count
-        if conflictCount > 0 {
-            enrichConflict = EnrichConflict(fields: fields, conflictCount: conflictCount, photos: photos)
+        let filled = photos.map { $0.meta.filledFields.intersection(fields) }.filter { !$0.isEmpty }
+        if !filled.isEmpty {
+            enrichConflict = EnrichConflict(
+                fields: fields,
+                filledFields: filled.reduce([]) { $0.union($1) },
+                conflictCount: filled.count,
+                photos: photos
+            )
             return
         }
 
-        await performEnrich(photos, fields: fields, overwrite: true)
+        appState.startBulkEnrichment(photos, fields: fields, overwrite: true)
     }
 
-    private func resolvePhotosToEnrich() -> [Photo] {
-        if !appState.selectedPhotoIDs.isEmpty {
-            return appState.photos.filter { appState.selectedPhotoIDs.contains($0.id) }
-        } else if let photo = appState.selectedPhoto {
-            return [photo]
-        }
-        return []
-    }
-
-    private func hasMetadataConflict(_ photo: Photo, fields: Set<EnrichField>) -> Bool {
-        if fields.contains(.title)       && !(photo.meta.title       ?? "").isEmpty { return true }
-        if fields.contains(.description) && !(photo.meta.description ?? "").isEmpty { return true }
-        if fields.contains(.keywords)    && !photo.meta.keywords.isEmpty            { return true }
-        if fields.contains(.location)    && !(photo.meta.location    ?? "").isEmpty { return true }
-        return false
-    }
-
-    private func performEnrich(_ photos: [Photo], fields: Set<EnrichField>, overwrite: Bool) async {
-        enrichConflict = nil
-        let baseURL = appState.ollamaURL
-        let model   = appState.ollamaModel
-        let notes   = appState.sessionNotes
-
-        for photo in photos {
-            guard !appState.enrichingIDs.contains(photo.id) else { continue }
-            appState.enrichingIDs.insert(photo.id)
-
-            do {
-                var aiMeta = try await OllamaService.shared.enrichPhoto(
-                    imageURL: photo.url,
-                    baseURL: baseURL,
-                    model: model,
-                    sessionNotes: notes,
-                    existingMeta: photo.meta,
-                    fields: fields
-                )
-
-                if fields.contains(.location),
-                   aiMeta.location == nil,
-                   let lat = photo.meta.gpsLat,
-                   let lon = photo.meta.gpsLon {
-                    let geo = await GeocodingService.shared.reverseGeocode(lat: lat, lon: lon)
-                    if let city = geo.city, let country = geo.country {
-                        aiMeta.location = "\(city), \(country)"
-                        aiMeta.locationSource = "gps"
-                    }
-                }
-
-                var merged = photo.meta
-                if fields.contains(.title) {
-                    merged.title = overwrite
-                        ? (aiMeta.title ?? merged.title)
-                        : (merged.title ?? aiMeta.title)
-                }
-                if fields.contains(.description) {
-                    merged.description = overwrite
-                        ? (aiMeta.description ?? merged.description)
-                        : (merged.description ?? aiMeta.description)
-                }
-                if fields.contains(.keywords) && !aiMeta.keywords.isEmpty {
-                    if overwrite || merged.keywords.isEmpty {
-                        merged.keywords = aiMeta.keywords
-                    }
-                }
-                if fields.contains(.location) {
-                    if overwrite || merged.location == nil {
-                        merged.location       = aiMeta.location       ?? merged.location
-                        merged.locationSource = aiMeta.locationSource ?? merged.locationSource
-                    }
-                }
-
-                let locationParts = merged.location?.components(separatedBy: ", ")
-                let writeCmd = MetaWrite(
-                    title:       merged.title,
-                    description: merged.description,
-                    keywords:    Array(Set(merged.keywords)),
-                    city:        locationParts?.first,
-                    country:     locationParts?.count == 2 ? locationParts?.last : nil,
-                    rating:      merged.rating,
-                    creator:     merged.creator,
-                    copyright:   merged.copyright,
-                    gpsLat:      merged.gpsLat,
-                    gpsLon:      merged.gpsLon
-                )
-                try await ExifService.shared.writeMeta(to: photo.url, meta: writeCmd)
-
-                let updated = Photo(id: photo.id, url: photo.url, meta: merged)
-                appState.updatePhoto(updated)
-            } catch {
-                print("[Enrich] ⚠️ \(photo.url.lastPathComponent): \(error.localizedDescription)")
-            }
-
-            appState.enrichingIDs.remove(photo.id)
-        }
-    }
 }
 
 // MARK: - EnrichConflict
@@ -301,6 +282,7 @@ struct ContentView: View {
 private struct EnrichConflict: Identifiable {
     let id = UUID()
     let fields: Set<EnrichField>
+    let filledFields: Set<EnrichField>
     let conflictCount: Int
     let photos: [Photo]
 }

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Implementation Plan: Fix macOS Review Findings</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f7f9; color: #1f2937; line-height: 1.5; }
+    main { max-width: 1080px; margin: 0 auto; padding: 32px; }
+    section { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; margin: 16px 0; }
+    h1, h2, h3 { line-height: 1.2; margin-top: 0; }
+    code { background: #f3f4f6; padding: 2px 5px; border-radius: 4px; }
+    ul, ol { padding-left: 22px; }
+    li { margin: 6px 0; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #e5e7eb; font-size: 12px; font-weight: 600; }
+    .approval { border-left: 4px solid #d97706; }
+    .risk { border-left: 4px solid #dc2626; }
+    .note { border-left: 4px solid #2563eb; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Implementation Plan: Fix macOS Review Findings</h1>
+  <p class="badge">Approved and implemented</p>
+
+  <section>
+    <h2>Task Summary</h2>
+    <p>Fix the actionable macOS app issues found in review: incorrect thumbnail cache reuse, custom library schema not actually supported by the scanner, inability to clear existing metadata tags, import source detection failing under macOS sandboxing, non-cancellable imports, potentially blocking exiftool batch reads, and missing main-actor isolation for shared SwiftUI state.</p>
+  </section>
+
+  <section>
+    <h2>Current Behavior</h2>
+    <ul>
+      <li><code>ThumbnailService.thumbnail(for:size:)</code> caches by URL only, so a small sidebar thumbnail can be reused where a large gallery or fullscreen preview was requested.</li>
+      <li><code>OnboardingView</code> stores <code>librarySchema = custom</code> and <code>picksFolderName</code>, but <code>PhotoScanner.findSessions</code> and <code>loadPhotos</code> still hard-code <code>Edited export</code> and <code>JPEG</code>.</li>
+      <li>Saving empty metadata fields passes <code>nil</code> into <code>MetaWrite</code>; <code>ExifService.writeMeta</code> skips nil fields, leaving old file tags intact.</li>
+      <li><code>ImportView</code> auto-scans SD cards through <code>ImportService.findSDCards()</code>, which enumerates <code>/Volumes</code> without a user-selected source folder. The sandbox entitlement is currently <code>com.apple.security.files.user-selected.read-write</code>, so this best-effort scan can fail in the app even when the card is mounted and readable from Terminal.</li>
+      <li>Observed card evidence: <code>/Volumes/Untitled/DCIM</code> exists locally and contains many supported <code>.JPG</code> and <code>.ARW</code> files, so the reported “does not see photos for import” is not explained by an empty card or unsupported extensions.</li>
+      <li><code>ImportView</code> cancels its task, but <code>ImportService.importFiles</code> never checks cancellation inside the copy loop.</li>
+      <li><code>ExifService.runProcess</code> reads stdout/stderr only after process termination, which can block if exiftool writes enough output to fill a pipe.</li>
+      <li><code>AppState</code> is an <code>@Observable</code> shared UI state object without explicit <code>@MainActor</code> isolation.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Desired Behavior</h2>
+    <ul>
+      <li>Thumbnail cache entries are separated by URL and requested pixel size, and cache invalidation removes all variants for a photo.</li>
+      <li>MetaEnricher schema remains fast and predictable, while custom schema finds session folders containing the configured picks subfolder at any nesting level.</li>
+      <li>Clearing title, description, keywords, location, rating, creator, or copyright in the inspector removes the corresponding metadata from the file, not just from UI state.</li>
+      <li>Import works when automatic SD-card discovery is blocked by sandboxing: the user can explicitly choose a source folder, selecting either an SD card root that contains <code>DCIM</code> or the <code>DCIM</code> folder itself.</li>
+      <li>Automatic SD-card discovery remains as a best-effort convenience, but the UI no longer gets stuck at “Scanning for SD cards…” when no auto-detected card is available.</li>
+      <li>Import skips AppleDouble sidecar files such as <code>._DSC08663.ARW</code>.</li>
+      <li>Import cancellation stops copying promptly and reports a clean cancelled state.</li>
+      <li>Batch metadata reads cannot deadlock on pipe output.</li>
+      <li>SwiftUI shared state mutations are main-actor isolated.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Assumptions and Unknowns</h2>
+    <ul>
+      <li>Assumption: custom schema sessions should be represented by the parent folder of each picks folder, with photos loaded from that picks folder in edited mode.</li>
+      <li>Assumption: originals mode can remain <code>JPEG</code> for MetaEnricher schema; for custom schema it should either use the same picks folder or be disabled/empty unless a clear originals folder exists.</li>
+      <li>Assumption: for macOS import, the safest Store-compatible default is explicit user selection through <code>NSOpenPanel</code>. Adding a removable-volume entitlement can improve auto-detection but should not be the only path.</li>
+      <li>Known remote: the canonical repository is <code>Dzarlax-AI/Meta-enricher</code> on GitHub. Local git metadata was restored before implementation, and work is on branch <code>fix/macos-import-review-findings</code>.</li>
+      <li>Unknown: ImageIO deletion support for every IPTC/XMP/TIFF field should be verified during implementation; if native deletion is unreliable, targeted exiftool fallback may be needed and should be discussed before adding a runtime dependency.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Files Likely to Change</h2>
+    <ul>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Services/ThumbnailService.swift</code> - add size-aware cache keys and variant invalidation.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Services/PhotoScanner.swift</code> - add schema-aware session discovery and photo loading.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Models/AppState.swift</code> - add <code>@MainActor</code>, pass schema/picks folder into scanner calls, and adjust async entry points if needed.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Services/ExifService.swift</code> - support clearing metadata fields and make process output collection safe.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Views/DetailView.swift</code> - distinguish “clear this field” from “leave this field unchanged” when saving.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/Services/ImportService.swift</code> and <code>Views/ImportView.swift</code> - add explicit import source selection, normalize card root vs <code>DCIM</code> folder inputs, filter AppleDouble sidecars, and make cancellation cooperative and visible.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricher/MetaEnricher.entitlements</code> - optionally add removable-volume read-only/read-write entitlement if needed for automatic card discovery; explicit source selection should work with the existing user-selected entitlement.</li>
+      <li><code>macOS/MetaEnricher/MetaEnricherTests/MetaEnricherTests.swift</code> - add focused tests for scanner behavior and import cancellation where feasible.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Implementation Steps</h2>
+    <ol>
+      <li>Confirm repository state again before code edits; if <code>.git</code> is still absent, either reconnect this workspace to <code>Dzarlax-AI/Meta-enricher</code> or continue without git operations and report that limitation.</li>
+      <li>Update <code>ThumbnailService</code> to use an internal cache key that includes normalized URL path and requested size; keep separate thumbnail/preview caches or a single cache with correct keys.</li>
+      <li>Make <code>PhotoScanner</code> schema-aware: keep the existing MetaEnricher path for <code>.metaEnricher</code>, and add custom scanning for directories named <code>picksFolderName</code>.</li>
+      <li>Update <code>AppState.loadSessions</code>, <code>selectSession</code>, and <code>reloadCurrentSession</code> to pass <code>librarySchema</code> and <code>picksFolderName</code>.</li>
+      <li>Add explicit metadata clearing semantics to <code>MetaWrite</code> or a companion write mode so save can remove fields intentionally while enrichment can still preserve untouched values.</li>
+      <li>Refactor import source handling so <code>ImportView</code> has a manual <code>Choose Source…</code> control. If the selected URL has a <code>DCIM</code> child, import from that child; if the selected URL itself is named <code>DCIM</code>, import from it directly.</li>
+      <li>Keep <code>findSDCards()</code> as best-effort auto-detection, but expose a clear empty state such as “No card auto-detected” plus the manual source chooser.</li>
+      <li>Filter files whose last path component starts with <code>._</code> during collection, matching the Windows importer behavior.</li>
+      <li>Make <code>ImportService.importFiles</code> check <code>Task.isCancelled</code> before and after expensive operations, then emit a final cancelled progress state.</li>
+      <li>Change <code>runProcess</code> to drain stdout/stderr asynchronously before waiting for process termination, or use temporary output files if the pipe approach becomes messy.</li>
+      <li>Add <code>@MainActor</code> to <code>AppState</code> and resolve any resulting call-site adjustments without weakening isolation.</li>
+      <li>Add tests for scanner custom schema and any pure logic introduced for cache keys/import cancellation; build the macOS scheme.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>UX, Data, and Permission Impact</h2>
+    <ul>
+      <li>UX: custom-library onboarding should start producing visible sessions instead of an empty sidebar.</li>
+      <li>UX: users can import from SD cards, cameras, phones, or copied DCIM folders even when automatic removable-volume discovery is blocked.</li>
+      <li>UX: cancelled imports should stop promptly rather than continuing in the background.</li>
+      <li>Data: metadata clearing will intentionally remove existing tags from image files when the user saves blank fields.</li>
+      <li>Permissions: explicit source selection should work with <code>user-selected.read-write</code>. A removable-volume entitlement may be added only to improve automatic discovery and should be verified against App Store expectations.</li>
+      <li>Deployment/API: no network API or deployment changes are expected.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Test Plan</h2>
+    <ul>
+      <li>Run <code>xcodebuild -project macOS/MetaEnricher/MetaEnricher.xcodeproj -scheme MetaEnricher -configuration Debug build</code>.</li>
+      <li>Run <code>xcodebuild test -project macOS/MetaEnricher/MetaEnricher.xcodeproj -scheme MetaEnricher -destination 'platform=macOS'</code> if the local test target is configured for command-line execution.</li>
+      <li>Add unit tests for custom scanner discovery using temporary folders.</li>
+      <li>Add unit tests for import source normalization: card root with <code>DCIM</code>, direct <code>DCIM</code> folder, missing <code>DCIM</code>, and AppleDouble sidecar filtering.</li>
+      <li>Add a focused cancellation test for import logic if the current actor API can be tested without real SD-card access.</li>
+      <li>Manually verify that metadata clearing persists after reloading the same photo metadata.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Manual QA Checklist</h2>
+    <ul>
+      <li>Create a temporary MetaEnricher-style library and verify sessions, edited photos, originals, thumbnails, and enrichment status still load.</li>
+      <li>Create a temporary custom library with nested <code>Picks</code> folders and verify onboarding/settings load those sessions.</li>
+      <li>With a mounted SD card such as <code>/Volumes/Untitled</code>, verify the import screen either auto-detects it or allows manual source selection via <code>Choose Source…</code>.</li>
+      <li>Select both an SD root containing <code>DCIM</code> and the <code>DCIM</code> folder directly; both should scan the same supported photos.</li>
+      <li>Open sidebar, gallery, and fullscreen for the same image and confirm the gallery/fullscreen previews are not low-resolution cache reuse.</li>
+      <li>Save a photo with metadata, clear fields, save again, reload, and confirm cleared fields remain cleared.</li>
+      <li>Start an import from a temporary DCIM folder and cancel while files are copying; verify copying stops and UI does not flip back to successful completion.</li>
+    </ul>
+  </section>
+
+  <section class="risk">
+    <h2>Risks and Edge Cases</h2>
+    <ul>
+      <li>Native ImageIO metadata deletion may behave differently across IPTC, XMP, TIFF, and GPS tags; this is the highest implementation risk.</li>
+      <li>Custom schema discovery could accidentally treat unrelated folders named <code>Picks</code> as sessions; limit discovery to folders containing supported image files.</li>
+      <li>Auto-detecting removable volumes may remain unreliable under sandboxing even with extra entitlements; manual source selection is the reliable fallback.</li>
+      <li>Some cameras store media outside <code>DCIM</code> for video workflows, such as <code>PRIVATE/M4ROOT</code>. This plan targets photo import from <code>DCIM</code>; video import is out of scope unless explicitly added later.</li>
+      <li>Adding <code>@MainActor</code> can reveal call-site isolation issues; fix these directly rather than moving UI mutations into unstructured background work.</li>
+      <li>Pipe-draining changes in <code>runProcess</code> must resume continuations exactly once.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Rollback Plan</h2>
+    <p>If a fix causes regressions, revert the affected source files to their pre-change contents. If local git metadata is restored for <code>Dzarlax-AI/Meta-enricher</code>, use normal git diff/revert workflows; otherwise capture a file-level summary before and after implementation and rely on the HTML plan plus command output for traceability.</p>
+  </section>
+
+  <section>
+    <h2>Open Questions</h2>
+    <ul>
+      <li>Should custom schema <code>Originals</code> mode show the same picks folder, search for nearby <code>JPEG</code>/<code>Originals</code> folders, or be hidden/empty?</li>
+      <li>Should clearing location remove GPS coordinates too, or only city/country textual tags? Proposed default: only clear textual location unless the user explicitly clears GPS later.</li>
+      <li>Should automatic SD-card discovery add a removable-volume entitlement, or should the app rely on explicit source selection for Store-safe behavior?</li>
+      <li>Should this local folder be reconnected to <code>Dzarlax-AI/Meta-enricher</code> before implementation, or should the fixes proceed in the current folder without git metadata?</li>
+    </ul>
+  </section>
+
+  <section class="approval">
+    <h2>Implementation Results</h2>
+    <ul>
+      <li>Added manual import source selection in <code>ImportView</code>, while keeping SD-card auto-detection as a best-effort convenience.</li>
+      <li>Updated <code>ImportService</code> to accept either a card root containing <code>DCIM</code> or a direct <code>DCIM</code> folder, filter AppleDouble sidecars, and report cooperative cancellation.</li>
+      <li>Made thumbnail caching size-aware and invalidation remove all cached variants for a photo.</li>
+      <li>Made <code>PhotoScanner</code> respect <code>librarySchema</code> and <code>picksFolderName</code>, including custom picks folders at arbitrary nesting levels.</li>
+      <li>Marked <code>AppState</code> main-actor isolated and passed schema settings through session/photo loading.</li>
+      <li>Added metadata clearing semantics via <code>MetaWrite.clearFields</code>; saving empty fields in <code>DetailView</code> now clears the corresponding metadata instead of preserving stale tags.</li>
+      <li>Changed exiftool process output handling to temporary stdout/stderr files to avoid pipe back-pressure deadlocks.</li>
+      <li>Fixed a SwiftUI duplicate-id warning in onboarding by using stable row offsets for repeated preview folder names.</li>
+      <li>Added focused unit tests for import source normalization, AppleDouble filtering, and custom schema scanner discovery.</li>
+    </ul>
+
+    <h2>Checks Run</h2>
+    <ul>
+      <li><code>xcodebuild -project macOS/MetaEnricher/MetaEnricher.xcodeproj -scheme MetaEnricher -configuration Debug build</code> - passed.</li>
+      <li><code>xcodebuild -project macOS/MetaEnricher/MetaEnricher.xcodeproj -scheme MetaEnricher -configuration Debug test -only-testing:MetaEnricherTests</code> - passed.</li>
+      <li><code>xcodebuild -project macOS/MetaEnricher/MetaEnricher.xcodeproj -scheme MetaEnricher -configuration Debug test</code> - failed in existing UI template test <code>MetaEnricherUITests.testExample</code> because the runner could not terminate the launched app; the focused unit tests passed separately.</li>
+    </ul>
+
+    <h2>Known Limitations and Follow-up</h2>
+    <ul>
+      <li>Xcode still emits warnings related to default main-actor isolation for some pure model initializers under future Swift language mode checks. They do not block the current build but should be cleaned up before a Swift 6 language-mode migration.</li>
+      <li>Manual metadata clearing should still be verified against real JPEG/TIFF files with existing IPTC/XMP tags, because ImageIO deletion behavior can vary by metadata namespace.</li>
+      <li>The remaining UI-test failure appears unrelated to these changes and should be addressed by replacing or removing the generated launch template test.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

@@ -2,6 +2,11 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+nonisolated struct InstalledModel: Equatable, Sendable {
+    let name: String
+    let canDescribeImages: Bool
+}
+
 // MARK: - OllamaService
 
 actor OllamaService {
@@ -16,75 +21,69 @@ actor OllamaService {
 
     // MARK: - Connectivity
 
-    /// Returns true if the Ollama server is reachable and has at least one model.
-    func checkOllama(baseURL: String) async -> Bool {
-        guard let url = URL(string: "\(baseURL)/api/tags") else { return false }
+    enum Connection: Sendable { case ready([InstalledModel]), unreachable, unauthorized }
+
+    /// Checks the server and its key, and returns the models it has.
+    func connect(to server: OllamaServer) async -> Connection {
         do {
-            let (_, response) = try await session.data(from: url)
-            return (response as? HTTPURLResponse)?.statusCode == 200
+            // Ollama Cloud lists its models without a key, so the key needs a request of its own.
+            if server.isCloud {
+                let (_, response) = try await session.data(for: server.request("balance"))
+                if isUnauthorized(response) { return .unauthorized }
+            }
+            let (data, response) = try await session.data(for: server.request("tags"))
+            if isUnauthorized(response) { return .unauthorized }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return .unreachable }
+            let models = try? JSONDecoder().decode(OllamaTagsResponse.self, from: data).models
+            return .ready((models ?? [])
+                .map { InstalledModel(name: $0.name, canDescribeImages: $0.canDescribeImages) }
+                .sorted { $0.name < $1.name })
         } catch {
-            return false
+            return .unreachable
         }
     }
 
-    /// Returns the list of available model names from the Ollama server.
-    func listModels(baseURL: String) async -> [String] {
-        guard let url = URL(string: "\(baseURL)/api/tags") else { return [] }
-        do {
-            let (data, _) = try await session.data(from: url)
-            let decoded = try JSONDecoder().decode(OllamaTagsResponse.self, from: data)
-            return decoded.models.map(\.name).sorted()
-        } catch {
-            return []
-        }
+    private func isUnauthorized(_ response: URLResponse) -> Bool {
+        [401, 403].contains((response as? HTTPURLResponse)?.statusCode)
     }
 
     // MARK: - Model Pull
 
-    struct PullProgress: Sendable {
+    nonisolated struct PullProgress: Sendable {
         var status: String = ""
         var total: Int64   = 0
         var completed: Int64 = 0
         var fraction: Double { total > 0 ? Double(completed) / Double(total) : -1 }
         var isDone: Bool   { status == "success" }
-        var isError: Bool  { status.hasPrefix("error") }
     }
 
     func pullModel(
         name: String,
-        baseURL: String,
+        server: OllamaServer,
         onProgress: @Sendable @escaping (PullProgress) -> Void
     ) async throws {
-        guard let url = URL(string: "\(baseURL)/api/pull") else { throw OllamaError.invalidURL }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "stream": true])
+        var request = try server.request("pull", json: ["name": name, "stream": true])
         request.timeoutInterval = 3600 // large models take a while
 
-        let (bytes, _) = try await URLSession.shared.bytes(for: request)
-        var buffer = ""
-        for try await byte in bytes {
-            let ch = Character(UnicodeScalar(byte))
-            if ch == "\n" {
-                let line = buffer.trimmingCharacters(in: .whitespaces)
-                buffer = ""
-                guard !line.isEmpty,
-                      let data = line.data(using: .utf8),
-                      let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                else { continue }
-
-                var prog = PullProgress()
-                prog.status    = dict["status"] as? String ?? ""
-                prog.total     = (dict["total"]     as? Int64) ?? Int64(dict["total"]     as? Int ?? 0)
-                prog.completed = (dict["completed"] as? Int64) ?? Int64(dict["completed"] as? Int ?? 0)
-                onProgress(prog)
-
-                if prog.isDone || prog.isError { break }
-            } else {
-                buffer.append(ch)
-            }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        for try await line in bytes.lines {
+            guard let progress = try parsePullLine(line) else { continue }
+            onProgress(progress)
+            if progress.isDone { return }
         }
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        throw OllamaError.badResponse(code == 200 ? String(localized: "Download ended before it was complete") : "HTTP \(code)")
+    }
+
+    /// Ollama reports failures such as an unknown model as an `error` field in the stream.
+    nonisolated func parsePullLine(_ line: String) throws -> PullProgress? {
+        guard let dict = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return nil }
+        if let error = dict["error"] as? String { throw OllamaError.badResponse(error) }
+        return PullProgress(
+            status: dict["status"] as? String ?? "",
+            total: (dict["total"] as? NSNumber)?.int64Value ?? 0,
+            completed: (dict["completed"] as? NSNumber)?.int64Value ?? 0
+        )
     }
 
     // MARK: - Enrichment
@@ -92,28 +91,16 @@ actor OllamaService {
     /// Enrich a photo using the Ollama vision model.
     func enrichPhoto(
         imageURL: URL,
-        baseURL: String,
+        server: OllamaServer,
         model: String,
         sessionNotes: String,
         existingMeta: PhotoMeta = PhotoMeta(),
         fields: Set<EnrichField> = Set(EnrichField.allCases)
     ) async throws -> PhotoMeta {
-        let imageData = try resizeImage(at: imageURL, maxDimension: 1280)
+        let imageData = try jpeg(PhotoPrompt.image(at: imageURL))
         let base64 = imageData.base64EncodedString()
 
-        // Context note from photographer
-        let contextNote = sessionNotes.isEmpty
-            ? ""
-            : "\nContext from the photographer: \(sessionNotes)"
-
-        // Context from existing metadata for fields we're NOT regenerating
-        var existingLines: [String] = []
-        if !fields.contains(.title),       let t = existingMeta.title,       !t.isEmpty { existingLines.append("- Title: \(t)") }
-        if !fields.contains(.description), let d = existingMeta.description, !d.isEmpty { existingLines.append("- Description: \(d)") }
-        if !fields.contains(.keywords),    !existingMeta.keywords.isEmpty               { existingLines.append("- Keywords: \(existingMeta.keywords.joined(separator: ", "))") }
-        if !fields.contains(.location),    let l = existingMeta.location,    !l.isEmpty { existingLines.append("- Location: \(l)") }
-        let existingContext = existingLines.isEmpty ? "" :
-            "\nExisting metadata (use as context for consistency):\n\(existingLines.joined(separator: "\n"))\n"
+        let context = PhotoPrompt.context(sessionNotes: sessionNotes, existingMeta: existingMeta, fields: fields)
 
         // Build JSON structure for only the requested fields
         var jsonFields: [String] = []
@@ -131,7 +118,7 @@ actor OllamaService {
         if fields.contains(.location)    { rules.append("- city/country: best guess from visual cues (architecture, signage, landscape), null if truly uncertain") }
 
         let prompt = """
-        Analyze this photo and respond ONLY with a JSON object (no markdown fences, no extra text).\(contextNote)\(existingContext)
+        Analyze this photo and respond ONLY with a JSON object (no markdown fences, no extra text).\(context)
 
         Respond with exactly this structure:
         \(jsonStructure)
@@ -140,28 +127,32 @@ actor OllamaService {
         \(rules.joined(separator: "\n"))
         """
 
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "prompt": prompt,
             "images": [base64],
             "stream": false,
-            "format": "json",
             "think": false          // disable Qwen3 thinking mode (ignored by other models)
         ]
 
-        guard let url = URL(string: "\(baseURL)/api/generate") else {
-            throw OllamaError.invalidURL
+        // Ollama Cloud does not support structured output; the prompt asks for JSON as well
+        if !server.isCloud && !OllamaServer.isCloudModel(model) { body["format"] = "json" }
+
+        let request = try server.request("generate", json: body)
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError
+            where [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet].contains(error.code) {
+            throw OllamaError.unreachable(server.url)
         }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await session.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw OllamaError.badResponse(body)
+        let status = (response as? HTTPURLResponse)?.statusCode
+        guard status == 200 else {
+            if status == 401 || status == 403 { throw OllamaError.unauthorized(server.host ?? server.url) }
+            if status == 404 { throw OllamaError.modelNotFound(model) }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            throw OllamaError.badResponse(json?["error"] as? String ?? String(decoding: data, as: UTF8.self))
         }
 
         let generateResponse = try JSONDecoder().decode(OllamaGenerateResponse.self, from: data)
@@ -183,23 +174,9 @@ actor OllamaService {
         return try parseMetaJSON(rawText)
     }
 
-    // MARK: - Image Resizing
+    // MARK: - Image Encoding
 
-    nonisolated private func resizeImage(at url: URL, maxDimension: CGFloat) throws -> Data {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            throw OllamaError.imageLoadFailed
-        }
-
-        let thumbOptions: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: Int(maxDimension)
-        ]
-
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else {
-            throw OllamaError.imageLoadFailed
-        }
-
+    nonisolated private func jpeg(_ cgImage: CGImage) throws -> Data {
         let mutableData = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(
             mutableData as CFMutableData,
@@ -221,7 +198,7 @@ actor OllamaService {
 
     // MARK: - JSON Parsing
 
-    nonisolated private func parseMetaJSON(_ raw: String) throws -> PhotoMeta {
+    nonisolated func parseMetaJSON(_ raw: String) throws -> PhotoMeta {
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             print("[OllamaService] ⚠️ Model returned an empty response — model may still be loading or ran out of context.")
             throw OllamaError.parseError("Empty response from model")
@@ -229,11 +206,9 @@ actor OllamaService {
 
         // Strip Qwen3 thinking blocks <think>...</think> if present
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let thinkStart = text.range(of: "<think>"),
-           let thinkEnd   = text.range(of: "</think>") {
-            text.removeSubrange(thinkStart.lowerBound...thinkEnd.upperBound)
-            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        text = text
+            .replacingOccurrences(of: #"<think>[\s\S]*?</think>"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("```") {
             let lines = text.components(separatedBy: "\n")
             let stripped = lines.dropFirst().dropLast()
@@ -252,55 +227,59 @@ actor OllamaService {
             throw OllamaError.parseError(raw)
         }
 
-        var meta = PhotoMeta()
-        meta.title       = dict["title"] as? String
-        meta.description = dict["description"] as? String
-        if let kws = dict["keywords"] as? [String] {
-            // Deduplicate preserving order
-            var seen = Set<String>()
-            meta.keywords = kws.filter { seen.insert($0.lowercased()).inserted }
-        }
-
-        let city    = dict["city"] as? String
-        let country = dict["country"] as? String
-        switch (city, country) {
-        case let (c?, co?): meta.location = "\(c), \(co)"
-        case let (c?, nil): meta.location = c
-        case let (nil, co?): meta.location = co
-        default: break
-        }
-        meta.locationSource = "ai"
-
-        return meta
+        return PhotoPrompt.meta(
+            title: dict["title"] as? String, description: dict["description"] as? String,
+            keywords: dict["keywords"] as? [String] ?? [],
+            city: dict["city"] as? String, country: dict["country"] as? String
+        )
     }
 }
 
 // MARK: - Response Models
 
-private struct OllamaTagsResponse: Decodable, Sendable {
-    struct Model: Decodable, Sendable { let name: String }
+private nonisolated struct OllamaTagsResponse: Decodable, Sendable {
+    struct Model: Decodable, Sendable {
+        let name: String
+        let capabilities: [String]?  // missing in older Ollama versions
+
+        /// Some vision models only classify images and cannot write text.
+        var canDescribeImages: Bool {
+            guard let capabilities else { return true }
+            return capabilities.contains("vision") && capabilities.contains("completion")
+        }
+    }
     let models: [Model]
 }
 
-private struct OllamaGenerateResponse: Decodable, Sendable {
+private nonisolated struct OllamaGenerateResponse: Decodable, Sendable {
     let response: String
     let thinking: String?
 }
 
 // MARK: - Errors
 
-enum OllamaError: LocalizedError {
+nonisolated enum OllamaError: LocalizedError {
     case invalidURL
+    case unreachable(String)
+    case unauthorized(String)
+    case insecureKey
+    case keyNotSaved(String)
+    case modelNotFound(String)
     case badResponse(String)
     case imageLoadFailed
     case parseError(String)
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL:         return "Invalid Ollama URL"
-        case .badResponse(let s): return "Ollama bad response: \(s)"
-        case .imageLoadFailed:    return "Failed to load/resize image"
-        case .parseError(let s):  return "Failed to parse AI response: \(s)"
+        case .invalidURL:             String(localized: "The Ollama address in Settings is not valid.")
+        case .unreachable(let url):   String(localized: "Can't connect to Ollama at \(url). Make sure it is running.")
+        case .unauthorized(let host): String(localized: "\(host) did not accept the API key. Check it in Settings.")
+        case .insecureKey:            String(localized: "The API key is only sent over a secure connection. Use an address that starts with https://.")
+        case .keyNotSaved(let text):  String(localized: "The API key could not be saved in the Keychain: \(text)")
+        case .modelNotFound(let name): String(localized: "The AI model \(name) isn't available in Ollama.")
+        case .badResponse(let text):  String(localized: "Ollama reported an error: \(text)")
+        case .imageLoadFailed:        String(localized: "The photo could not be opened.")
+        case .parseError(let text):   String(localized: "The AI answer could not be understood: \(text)")
         }
     }
 }
