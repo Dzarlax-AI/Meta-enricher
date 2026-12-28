@@ -19,7 +19,9 @@ public sealed partial class ImportDialog : ContentDialog
     private CancellationTokenSource? _cts;
     private string _destPath = "";
     private string? _customSourcePath;
+    // Replaced, never modified: a running import may still be reading the old list.
     private List<ImportItem> _newFiles = new();
+    private bool _isImporting;
     private readonly ObservableCollection<Photo> _previewPhotos = new();
 
     public ImportDialog()
@@ -60,7 +62,7 @@ public sealed partial class ImportDialog : ContentDialog
         // Switching mode invalidates any prior scan.
         ScanSummaryPanel.Visibility = Visibility.Collapsed;
         BtnImport.IsEnabled = false;
-        _newFiles.Clear();
+        _newFiles = new();
         _previewPhotos.Clear();
     }
 
@@ -76,7 +78,7 @@ public sealed partial class ImportDialog : ContentDialog
         // Reset scan result when drive changes
         ScanSummaryPanel.Visibility = Visibility.Collapsed;
         BtnImport.IsEnabled = false;
-        _newFiles.Clear();
+        _newFiles = new();
         _previewPhotos.Clear();
     }
 
@@ -101,7 +103,7 @@ public sealed partial class ImportDialog : ContentDialog
         // Reset prior scan results
         ScanSummaryPanel.Visibility = Visibility.Collapsed;
         BtnImport.IsEnabled = false;
-        _newFiles.Clear();
+        _newFiles = new();
         _previewPhotos.Clear();
     }
 
@@ -141,9 +143,14 @@ public sealed partial class ImportDialog : ContentDialog
         BtnScanFolder.IsEnabled = false;
         BtnImport.IsEnabled = false;
 
+        var destPath = _destPath;
+        var listAtStart = _newFiles;
         try
         {
-            var result = await ImportService.Instance.ScanAsync(scanPath, _destPath);
+            var result = await ImportService.Instance.ScanAsync(scanPath, destPath);
+
+            // The source or destination was changed during the scan, so the result is out of date.
+            if (destPath != _destPath || !ReferenceEquals(listAtStart, _newFiles)) return;
 
             _newFiles = result.NewFiles;
 
@@ -171,7 +178,7 @@ public sealed partial class ImportDialog : ContentDialog
             }
 
             ScanSummaryPanel.Visibility = Visibility.Visible;
-            BtnImport.IsEnabled = result.NewFiles.Count > 0;
+            BtnImport.IsEnabled = result.NewFiles.Count > 0 && !_isImporting;
         }
         catch (Exception ex)
         {
@@ -198,12 +205,26 @@ public sealed partial class ImportDialog : ContentDialog
             TbDestPath.Text = _destPath;
             ScanSummaryPanel.Visibility = Visibility.Collapsed;
             BtnImport.IsEnabled = false;
+            _newFiles = new();
+            _previewPhotos.Clear();
         }
     }
 
     private async void BtnImport_Click(object sender, RoutedEventArgs e)
     {
-        if (_newFiles.Count == 0) return;
+        if (_newFiles.Count == 0 || _isImporting) return;
+
+        _isImporting = true;
+        var items = _newFiles;
+
+        void Finish(bool canRetry)
+        {
+            _isImporting = false;
+            BtnCancelImport.Visibility = Visibility.Collapsed;
+            // If the source or destination changed meanwhile, only a newer scan counts.
+            // Running the same list again is safe: photos already copied are skipped.
+            BtnImport.IsEnabled = ReferenceEquals(items, _newFiles) ? canRetry : _newFiles.Count > 0;
+        }
 
         TbError.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
@@ -240,28 +261,24 @@ public sealed partial class ImportDialog : ContentDialog
 
             if (p.Done)
             {
-                // Running it again is safe: photos already copied are skipped.
-                BtnImport.IsEnabled = p.Failed > 0 || p.Cancelled;
-                BtnCancelImport.Visibility = Visibility.Collapsed;
+                Finish(canRetry: p.Failed > 0 || p.Cancelled);
                 _ = AppState.LoadSessionsAsync();
             }
         }));
 
         try
         {
-            await ImportService.Instance.ImportAsync(_newFiles, progress, AppState.PicksFolderName, _cts.Token);
+            await ImportService.Instance.ImportAsync(items, progress, AppState.PicksFolderName, _cts.Token);
         }
         catch (OperationCanceledException)
         {
             TbImportStatus.Text = "Cancelled.";
-            BtnImport.IsEnabled = true;
-            BtnCancelImport.Visibility = Visibility.Collapsed;
+            Finish(canRetry: true);
         }
         catch (Exception ex)
         {
             ShowError(ex.Message);
-            BtnImport.IsEnabled = true;
-            BtnCancelImport.Visibility = Visibility.Collapsed;
+            Finish(canRetry: true);
         }
     }
 

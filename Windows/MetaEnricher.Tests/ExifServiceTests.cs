@@ -25,7 +25,7 @@ public sealed class ExifServiceTests : IDisposable
     public ExifServiceTests()
     {
         CultureInfo.CurrentCulture = new CultureInfo("ru-RU");
-        _photo = Path.Combine(_dir, "Закат #1 'é'.jpg");
+        _photo = Path.Combine(_dir, "Закат #1 &amp; 'é'.jpg");
         File.Copy(_original, _photo);
     }
 
@@ -41,7 +41,7 @@ public sealed class ExifServiceTests : IDisposable
         var written = new MetaWrite
         {
             Title = "\"Закат\" a=b <c> \\n $x %PATH%",
-            Description = "Строка 1\r\nСтрока \"2\" \\ конец",
+            Description = "Строка 1\r\nСтрока \"2\" \\ $5 @дом &amp; конец",
             Keywords = new() { "море", "sky, blue" },
             City = "Београд",
             Country = "Србија",
@@ -56,12 +56,47 @@ public sealed class ExifServiceTests : IDisposable
 
         var read = await ExifService.Instance.ReadMetaAsync(_photo);
         Assert.Equal(written.Title, read.Title);
-        Assert.Equal("Строка 1\nСтрока \"2\" \\ конец", read.Description);
+        Assert.Equal("Строка 1\nСтрока \"2\" \\ $5 @дом &amp; конец", read.Description);
         Assert.Equal(written.Keywords, read.Keywords);
         Assert.Equal("Београд, Србија", read.Location);
         Assert.Equal(4, read.Rating);
         Assert.Equal(-55.75, read.GpsLat!.Value, 5);
         Assert.Equal(37.6173, read.GpsLon!.Value, 5);
+    }
+
+    // Latin-1 IPTC written by another program: By-line "José María Fernández González",
+    // which is 29 of the 32 bytes allowed and needs 33 in UTF-8.
+    private void AddLegacyByline(string value)
+    {
+        var text = System.Text.Encoding.Latin1.GetBytes(value);
+        byte[] iptc = [0x1C, 2, 80, 0, (byte)text.Length, .. text];
+        byte[] padded = iptc.Length % 2 == 0 ? iptc : [.. iptc, 0];
+        byte[] body =
+        [
+            .. "Photoshop 3.0\0"u8, .. "8BIM"u8, 4, 4, 0, 0,
+            0, 0, 0, (byte)iptc.Length, .. padded,
+        ];
+        int length = body.Length + 2;
+        var jpeg = File.ReadAllBytes(_photo);
+        File.WriteAllBytes(_photo,
+            [0xFF, 0xD8, 0xFF, 0xED, (byte)(length >> 8), (byte)length, .. body, .. jpeg[2..]]);
+    }
+
+    [ExifToolFact]
+    public async Task LegacyIptc_AndLongTitles_AreNotCutOff()
+    {
+        const string byline = "José María Fernández González";
+        AddLegacyByline(byline);
+        var longTitle = string.Concat(Enumerable.Repeat("Закат над рекой ", 5)) + "$x @y";
+
+        await ExifService.Instance.WriteMetaAsync(_photo, new MetaWrite { Rating = 3 });
+        await ExifService.Instance.WriteMetaAsync(_photo, new MetaWrite { Title = " " + longTitle });
+
+        var iptc = MetadataExtractor.ImageMetadataReader.ReadMetadata(_photo)
+            .OfType<MetadataExtractor.Formats.Iptc.IptcDirectory>().Single();
+        Assert.Equal(byline, MetadataExtractor.DirectoryExtensions.GetString(
+            iptc, MetadataExtractor.Formats.Iptc.IptcDirectory.TagByLine));
+        Assert.Equal(" " + longTitle, (await ExifService.Instance.ReadMetaAsync(_photo)).Title);
     }
 
     [ExifToolFact]

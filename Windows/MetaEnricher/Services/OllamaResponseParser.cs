@@ -11,6 +11,7 @@ public static class OllamaResponseParser
 {
     /// <summary>
     /// Merges the requested fields from the model's answer into a copy of the existing metadata.
+    /// Missing, empty or malformed fields keep their existing value, as they do in the file.
     /// </summary>
     /// <exception cref="InvalidDataException">The answer has no usable metadata.</exception>
     public static PhotoMeta Parse(string responseText, PhotoMeta existingMeta, HashSet<EnrichField> fields)
@@ -49,23 +50,29 @@ public static class OllamaResponseParser
             var meta = Copy(existingMeta);
             bool foundAny = false;
 
-            if (fields.Contains(EnrichField.Title) && root.TryGetProperty("title", out var title))
+            if (fields.Contains(EnrichField.Title) && root.TryGetProperty("title", out var title)
+                && Text(title) is { } titleText)
             {
-                meta.Title = Text(title);
-                foundAny |= meta.Title != null;
+                meta.Title = titleText;
+                foundAny = true;
             }
 
-            if (fields.Contains(EnrichField.Description) && root.TryGetProperty("description", out var desc))
+            if (fields.Contains(EnrichField.Description) && root.TryGetProperty("description", out var desc)
+                && Text(desc) is { } descText)
             {
-                meta.Description = Text(desc);
-                foundAny |= meta.Description != null;
+                meta.Description = descText;
+                foundAny = true;
             }
 
             if (fields.Contains(EnrichField.Keywords) && root.TryGetProperty("keywords", out var kws)
                 && kws.ValueKind == JsonValueKind.Array)
             {
-                meta.Keywords = kws.EnumerateArray().Select(Text).OfType<string>().ToList();
-                foundAny |= meta.Keywords.Count > 0;
+                var keywords = kws.EnumerateArray().Select(Text).OfType<string>().ToList();
+                if (keywords.Count > 0)
+                {
+                    meta.Keywords = keywords;
+                    foundAny = true;
+                }
             }
 
             if (fields.Contains(EnrichField.Location))

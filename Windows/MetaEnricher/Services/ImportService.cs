@@ -72,21 +72,23 @@ public class ImportService
                 var subDir  = RawExtensions.Contains(ext) ? AppConstants.RawSubFolder : AppConstants.OriginalsSubFolder;
                 var destDir  = Path.Combine(destPath, year, dateStr, subDir);
 
-                string? destFile;
+                ImportTarget target;
                 try
                 {
-                    destFile = names.Resolve(file, destDir);
+                    target = names.Resolve(file, destDir);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     // Could not compare. List it as new: the import tries again and reports the error.
-                    destFile = Path.Combine(destDir, Path.GetFileName(file));
+                    target = new ImportTarget(Path.Combine(destDir, Path.GetFileName(file)), false);
                 }
 
-                if (destFile == null)
+                // The same photo twice on the card is listed twice: if one copy turns out to be
+                // unreadable, the import still has the other. It skips the second one otherwise.
+                if (target.AlreadyInLibrary)
                     alreadyCopied++;
                 else
-                    newFiles.Add(new ImportItem(file, destFile, Path.GetFileName(file), date, true));
+                    newFiles.Add(new ImportItem(file, target.DestPath, Path.GetFileName(file), date, true));
             }
 
             return new ScanResult(newFiles, alreadyCopied, allFiles.Count);
@@ -117,17 +119,18 @@ public class ImportService
                 Report(item.FileName);
                 try
                 {
-                    var destPath = names.Resolve(item.SourcePath, Path.GetDirectoryName(item.DestPath)!);
-                    if (destPath == null) { alreadyThere++; continue; }
+                    var target = names.Resolve(item.SourcePath, Path.GetDirectoryName(item.DestPath)!);
+                    if (target.AlreadyInLibrary) { alreadyThere++; continue; }
 
                     try
                     {
-                        CopyViaTempFile(item.SourcePath, destPath);
+                        CopyViaTempFile(item.SourcePath, target.DestPath);
+                        names.Commit(target.DestPath);
                     }
                     catch
                     {
                         // Nothing was stored, so an identical photo later on must not be skipped.
-                        names.Release(destPath);
+                        names.Release(target.DestPath);
                         throw;
                     }
                     copied++;
@@ -162,26 +165,27 @@ public class ImportService
     private static void CopyViaTempFile(string sourcePath, string destPath)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
-        var tempPath = destPath + ".importing";
+        // Unique, so that two imports into the same folder never touch each other's file.
+        var tempPath = $"{destPath}.{Guid.NewGuid():N}.importing";
         try
         {
-            DeleteTempFile(tempPath); // left over from a crash
             File.Copy(sourcePath, tempPath);
             File.Move(tempPath, destPath, overwrite: false);
         }
         catch
         {
-            try { DeleteTempFile(tempPath); } catch { }
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    // Photos locked in the camera are read-only, and File.Copy keeps that attribute.
+                    File.SetAttributes(tempPath, FileAttributes.Normal);
+                    File.Delete(tempPath);
+                }
+            }
+            catch { }
             throw;
         }
-    }
-
-    private static void DeleteTempFile(string path)
-    {
-        if (!File.Exists(path)) return;
-        // Photos locked in the camera are read-only, and File.Copy keeps that attribute.
-        File.SetAttributes(path, FileAttributes.Normal);
-        File.Delete(path);
     }
 
     private static DateTime ExtractDate(string filePath)

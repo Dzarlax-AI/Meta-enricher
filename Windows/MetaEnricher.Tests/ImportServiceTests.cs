@@ -61,9 +61,9 @@ public sealed class ImportServiceTests : IDisposable
         AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
         AddToCard("101MSDCF/DSC0001.JPG", Bytes(1000, 1));
 
-        var (scan, _) = await ScanAndImport();
+        var (_, result) = await ScanAndImport();
 
-        Assert.Equal(1, scan.AlreadyCopied);
+        Assert.Equal((1, 1, 0), (result.Copied, result.AlreadyThere, result.Failed));
         Assert.Equal(new[] { "DSC0001.JPG" }, Names(JpegDir));
     }
 
@@ -109,18 +109,36 @@ public sealed class ImportServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task LeftoverTempFile_IsReplaced()
+    public async Task SamePhotoTwiceOnCard_SecondIsUsed_WhenTheFirstBecomesUnreadable()
     {
         AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
-        Directory.CreateDirectory(JpegDir);
-        var temp = Path.Combine(JpegDir, "DSC0001.JPG.importing");
-        File.WriteAllBytes(temp, Bytes(10, 9));
-        File.SetAttributes(temp, FileAttributes.ReadOnly);
+        AddToCard("101MSDCF/DSC0001.JPG", Bytes(1000, 1));
+        var scan = await ImportService.Instance.ScanAsync(Card, Library);
+        File.Delete(Path.Combine(Card, "100MSDCF", "DSC0001.JPG"));
 
-        await ScanAndImport();
+        var result = await Import(scan.NewFiles);
 
+        Assert.Equal((1, 0, 1), (result.Copied, result.AlreadyThere, result.Failed));
         Assert.Equal(new[] { "DSC0001.JPG" }, Names(JpegDir));
-        Assert.Equal(Bytes(1000, 1), File.ReadAllBytes(Path.Combine(JpegDir, "DSC0001.JPG")));
+    }
+
+    [Fact]
+    public void Commit_ComparesWithTheLibraryFile_NotWithTheSource()
+    {
+        AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
+        AddToCard("101MSDCF/DSC0001.JPG", Bytes(1000, 2));
+        var first = Path.Combine(Card, "100MSDCF", "DSC0001.JPG");
+        var names = new ImportNameResolver();
+        var target = names.Resolve(first, JpegDir);
+        Directory.CreateDirectory(JpegDir);
+        File.Copy(first, target.DestPath);
+        names.Commit(target.DestPath);
+
+        File.WriteAllBytes(first, Bytes(1000, 2)); // the source changes after the copy
+
+        var second = names.Resolve(Path.Combine(Card, "101MSDCF", "DSC0001.JPG"), JpegDir);
+        Assert.False(second.AlreadyInLibrary);
+        Assert.Equal("DSC0001_2.JPG", Path.GetFileName(second.DestPath));
     }
 
     [Fact]
@@ -145,9 +163,9 @@ public sealed class ImportServiceTests : IDisposable
         AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
         AddToCard("101MSDCF/DSC0001.JPG", Bytes(1000, 1));
         var names = new ImportNameResolver();
-        var failed = names.Resolve(Path.Combine(Card, "100MSDCF", "DSC0001.JPG"), JpegDir)!;
+        var failed = names.Resolve(Path.Combine(Card, "100MSDCF", "DSC0001.JPG"), JpegDir);
 
-        names.Release(failed);
+        names.Release(failed.DestPath);
 
         Assert.Equal(failed, names.Resolve(Path.Combine(Card, "101MSDCF", "DSC0001.JPG"), JpegDir));
     }

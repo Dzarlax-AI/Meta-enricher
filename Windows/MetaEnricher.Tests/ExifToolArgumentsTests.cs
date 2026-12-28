@@ -48,21 +48,28 @@ public class ExifToolArgumentsTests
     [Fact]
     public void OldKeywords_AreExcludedFromTheCopy_OnlyWhenReplaced()
     {
-        var replaced = ExifToolArguments.ForWrite("a.jpg", new MetaWrite { Keywords = new() { "new" } });
+        var replaced = ExifToolArguments.ForIptcWrite("a.jpg", new MetaWrite { Keywords = new() { "new" } })!;
         Assert.Contains("--IPTC:Keywords", replaced);
 
-        var kept = ExifToolArguments.ForWrite("a.jpg", new MetaWrite { Title = "t", Keywords = new() });
+        var kept = ExifToolArguments.ForIptcWrite("a.jpg", new MetaWrite { Title = "t", Keywords = new() })!;
         Assert.DoesNotContain("--IPTC:Keywords", kept);
     }
 
     [Theory]
-    [InlineData("one\ntwo")]
-    [InlineData("one\r\ntwo")]
-    [InlineData("one\rtwo")]
-    public void Newlines_StayInsideOneArgument(string value) =>
-        Assert.Equal("#[CSTR]-Title=one\\ntwo\n", ExifToolArguments.ToArgFile(new[] { "-Title=" + value }));
+    [InlineData("one\ntwo", "one&#xa;two")]
+    [InlineData("one\r\ntwo", "one&#xa;two")]
+    [InlineData("one\rtwo", "one&#xa;two")]
+    [InlineData(" a & b", "&#x20;a &amp; b")]
+    [InlineData("$5 @home \\n", "$5 @home \\n")]
+    public void Values_AreEscapedForOneLine(string value, string expected) =>
+        Assert.Equal(expected, ExifToolArguments.EscapeValue(value));
 
     [Fact]
-    public void Backslashes_AreEscaped_OnlyInCStrings() =>
-        Assert.Equal("#[CSTR]a\\\\n\\nb\na\\n\n", ExifToolArguments.ToArgFile(new[] { "a\\n\nb", "a\\n" }));
+    public void IgnoringMinorErrors_IsLimitedToIptc()
+    {
+        var meta = new MetaWrite { Title = "t", Rating = 3 };
+        Assert.DoesNotContain("-m", ExifToolArguments.ForWrite("a.jpg", meta));
+        Assert.Contains("-m", ExifToolArguments.ForIptcWrite("a.jpg", meta)!);
+        Assert.Null(ExifToolArguments.ForIptcWrite("a.jpg", new MetaWrite { Rating = 3 }));
+    }
 }

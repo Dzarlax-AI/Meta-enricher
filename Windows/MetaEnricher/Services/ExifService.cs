@@ -141,6 +141,8 @@ public class ExifService
             ?? throw new InvalidOperationException(ExifToolMissingMessage());
 
         await RunExifToolAsync(exifTool, ExifToolArguments.ForWrite(filePath, meta));
+        if (ExifToolArguments.ForIptcWrite(filePath, meta) is { } iptcArgs)
+            await RunExifToolAsync(exifTool, iptcArgs);
     }
 
     public async Task RotateOrientationAsync(string filePath, bool clockwise)

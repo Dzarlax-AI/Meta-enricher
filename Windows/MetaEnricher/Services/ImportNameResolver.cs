@@ -5,6 +5,9 @@ using System.Linq;
 
 namespace MetaEnricher.Services;
 
+/// <param name="DestPath">Where the photo goes, or where its identical copy is.</param>
+public record ImportTarget(string DestPath, bool AlreadyInLibrary);
+
 /// <summary>
 /// Picks destination names for one import. Cameras reuse file names across DCIM subfolders,
 /// so a taken name does not mean that the photo was already imported.
@@ -12,15 +15,15 @@ namespace MetaEnricher.Services;
 public sealed class ImportNameResolver
 {
     // Per destination folder: file name → file that holds its content. That is the library file
-    // itself, or the source of an item that will be copied under that name.
+    // itself, or the source of an item that is not copied yet.
     private readonly Dictionary<string, Dictionary<string, string>> _folders =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns a free path in <paramref name="destDir"/>, adding "_2", "_3"… if needed, and
-    /// reserves it. Returns null if the same photo is already there or already reserved.
+    /// reserves it. If the same photo is already there or reserved, returns that path instead.
     /// </summary>
-    public string? Resolve(string sourcePath, string destDir)
+    public ImportTarget Resolve(string sourcePath, string destDir)
     {
         var names = NamesIn(destDir);
         var fileName = Path.GetFileName(sourcePath);
@@ -32,7 +35,10 @@ public sealed class ImportNameResolver
         foreach (var (name, contentPath) in names)
         {
             if (IsVariant(name, stem, ext) && PhotoFileComparer.IsSamePhoto(sourcePath, contentPath))
-                return null;
+            {
+                var existingPath = Path.Combine(destDir, name);
+                return new ImportTarget(existingPath, AlreadyInLibrary: contentPath == existingPath);
+            }
         }
 
         var candidate = fileName;
@@ -40,8 +46,12 @@ public sealed class ImportNameResolver
             candidate = $"{stem}_{n}{ext}";
 
         names[candidate] = sourcePath;
-        return Path.Combine(destDir, candidate);
+        return new ImportTarget(Path.Combine(destDir, candidate), AlreadyInLibrary: false);
     }
+
+    /// <summary>Marks a reserved path as copied: from now on its content is the library file.</summary>
+    public void Commit(string destPath) =>
+        NamesIn(Path.GetDirectoryName(destPath)!)[Path.GetFileName(destPath)] = destPath;
 
     /// <summary>Forgets the folder of a path whose copy failed; it is read again on next use.</summary>
     public void Release(string destPath) =>

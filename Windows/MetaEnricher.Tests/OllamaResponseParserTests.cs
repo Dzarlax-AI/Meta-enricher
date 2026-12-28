@@ -36,6 +36,18 @@ public class OllamaResponseParserTests
             () => OllamaResponseParser.Parse(answer, new PhotoMeta { Title = "old" }, AllFields));
 
     [Fact]
+    public void MalformedFields_KeepTheExistingValue()
+    {
+        var meta = OllamaResponseParser.Parse(
+            "{\"title\":42,\"description\":\"new\",\"keywords\":[]}",
+            new PhotoMeta { Title = "old", Keywords = new() { "k" } }, AllFields);
+
+        Assert.Equal("old", meta.Title);
+        Assert.Equal("new", meta.Description);
+        Assert.Equal(new[] { "k" }, meta.Keywords);
+    }
+
+    [Fact]
     public void UnrequestedFields_AreKept()
     {
         var meta = OllamaResponseParser.Parse(
