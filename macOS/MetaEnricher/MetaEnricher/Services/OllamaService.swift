@@ -97,22 +97,10 @@ actor OllamaService {
         existingMeta: PhotoMeta = PhotoMeta(),
         fields: Set<EnrichField> = Set(EnrichField.allCases)
     ) async throws -> PhotoMeta {
-        let imageData = try resizeImage(at: imageURL, maxDimension: 1280)
+        let imageData = try jpeg(PhotoPrompt.image(at: imageURL))
         let base64 = imageData.base64EncodedString()
 
-        // Context note from photographer
-        let contextNote = sessionNotes.isEmpty
-            ? ""
-            : "\nContext from the photographer: \(sessionNotes)"
-
-        // Context from existing metadata for fields we're NOT regenerating
-        var existingLines: [String] = []
-        if !fields.contains(.title),       let t = existingMeta.title,       !t.isEmpty { existingLines.append("- Title: \(t)") }
-        if !fields.contains(.description), let d = existingMeta.description, !d.isEmpty { existingLines.append("- Description: \(d)") }
-        if !fields.contains(.keywords),    !existingMeta.keywords.isEmpty               { existingLines.append("- Keywords: \(existingMeta.keywords.joined(separator: ", "))") }
-        if !fields.contains(.location),    let l = existingMeta.location,    !l.isEmpty { existingLines.append("- Location: \(l)") }
-        let existingContext = existingLines.isEmpty ? "" :
-            "\nExisting metadata (use as context for consistency):\n\(existingLines.joined(separator: "\n"))\n"
+        let context = PhotoPrompt.context(sessionNotes: sessionNotes, existingMeta: existingMeta, fields: fields)
 
         // Build JSON structure for only the requested fields
         var jsonFields: [String] = []
@@ -130,7 +118,7 @@ actor OllamaService {
         if fields.contains(.location)    { rules.append("- city/country: best guess from visual cues (architecture, signage, landscape), null if truly uncertain") }
 
         let prompt = """
-        Analyze this photo and respond ONLY with a JSON object (no markdown fences, no extra text).\(contextNote)\(existingContext)
+        Analyze this photo and respond ONLY with a JSON object (no markdown fences, no extra text).\(context)
 
         Respond with exactly this structure:
         \(jsonStructure)
@@ -186,23 +174,9 @@ actor OllamaService {
         return try parseMetaJSON(rawText)
     }
 
-    // MARK: - Image Resizing
+    // MARK: - Image Encoding
 
-    nonisolated private func resizeImage(at url: URL, maxDimension: CGFloat) throws -> Data {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            throw OllamaError.imageLoadFailed
-        }
-
-        let thumbOptions: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: Int(maxDimension)
-        ]
-
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else {
-            throw OllamaError.imageLoadFailed
-        }
-
+    nonisolated private func jpeg(_ cgImage: CGImage) throws -> Data {
         let mutableData = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(
             mutableData as CFMutableData,
@@ -253,25 +227,11 @@ actor OllamaService {
             throw OllamaError.parseError(raw)
         }
 
-        var meta = PhotoMeta()
-        meta.title       = dict["title"] as? String
-        meta.description = dict["description"] as? String
-        if let kws = dict["keywords"] as? [String] {
-            // Deduplicate preserving order
-            var seen = Set<String>()
-            meta.keywords = kws.filter { seen.insert($0.lowercased()).inserted }
-        }
-
-        let city    = dict["city"] as? String
-        let country = dict["country"] as? String
-        switch (city, country) {
-        case let (c?, co?): meta.location = "\(c), \(co)"
-        case let (c?, nil): meta.location = c
-        case let (nil, co?): meta.location = co
-        default: break
-        }
-
-        return meta
+        return PhotoPrompt.meta(
+            title: dict["title"] as? String, description: dict["description"] as? String,
+            keywords: dict["keywords"] as? [String] ?? [],
+            city: dict["city"] as? String, country: dict["country"] as? String
+        )
     }
 }
 

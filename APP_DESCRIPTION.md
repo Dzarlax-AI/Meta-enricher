@@ -6,15 +6,16 @@
 
 ## Overview
 
-MetaEnricher bridges the gap between shooting photos and publishing them. After a session, photographers need to add titles, descriptions, keywords, and copyright information to dozens of images. MetaEnricher automates this using a vision AI model (via Ollama), analyzing each image and generating rich, contextual metadata. You choose where the AI runs: locally on your machine for full privacy, or in the cloud for convenience.
+MetaEnricher bridges the gap between shooting photos and publishing them. After a session, photographers need to add titles, descriptions, keywords, and copyright information to dozens of images. MetaEnricher automates this using a vision AI model (Apple Intelligence or Ollama), analyzing each image and generating rich, contextual metadata. You choose where the AI runs: locally on your machine for full privacy, or in the cloud for convenience.
 
 ---
 
 ## Key Features
 
 ### AI-Powered Metadata Enrichment
-Connects to Ollama running a vision model (such as Qwen2.5-VL or Qwen3-VL). For each photo, the app generates a title, caption, keywords, and suggested location. Works in two modes:
+For each photo, the app generates a title, caption, keywords, and suggested location. Choose the model:
 
+- **Apple Intelligence** — On macOS 27 and later, Apple's model runs on your Mac. Nothing to install.
 - **Local mode** — Ollama runs on your own machine. Photos never leave your device.
 - **Cloud mode** — Use an Ollama Cloud API key to process images on Ollama's servers. No local GPU required.
 
@@ -46,4 +47,4 @@ Independent photographers and content creators who manage local photo archives a
 - **macOS** — requires macOS 26 or later
 - **Windows** — requires Windows 10 (1809) or later
 
-*Requires Ollama (local install or cloud account) with a compatible vision model.*
+*AI needs Apple Intelligence on macOS 27 or later, or Ollama (local install or cloud account) with a compatible vision model.*

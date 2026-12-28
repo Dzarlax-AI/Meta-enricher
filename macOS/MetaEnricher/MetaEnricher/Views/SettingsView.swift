@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var cameraRootPath   = ""
+    @State private var aiProvider       = AIProvider.ollama
     @State private var ollamaURL        = ""
     @State private var apiKey           = ""
     @State private var storedKey        = ""
@@ -57,108 +58,15 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Ollama AI") {
-                    LabeledContent("Server URL") {
-                        HStack {
-                            field("http://localhost:11434", text: $ollamaURL)
-
-                            // Reachability indicator
-                            if let reachable {
-                                Image(systemName: reachable ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                                    .foregroundStyle(reachable ? .green : .red)
-                                    .accessibilityLabel(reachable ? "Connected" : "Not connected")
-                                    .help(reachable ? "Connected" : "Not connected")
-                            }
-                        }
-                    }
-
-                    LabeledContent("API Key") {
-                        SecureField("", text: $apiKey, prompt: Text("Only for Ollama Cloud or a protected server"))
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                    }
-
-                    if let warning = serverWarning {
-                        Label(warning, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    } else if let host = server.photoDestination(model: ollamaModel) {
-                        Label("Photos you enrich are sent to \(host).", systemImage: "arrow.up.circle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    LabeledContent("Model") {
-                        HStack {
-                            field("Model name", text: $ollamaModel)
-
-                            Picker("", selection: $ollamaModel) {
-                                if !ollama.models.contains(ollamaModel) && !ollamaModel.isEmpty {
-                                    Text(ollamaModel).tag(ollamaModel)
-                                }
-                                ForEach(ollama.models, id: \.self) { model in
-                                    Text(model).tag(model)
-                                }
-                            }
-                            .labelsHidden()
-                            .frame(width: 44)
-
-                            Button {
-                                refresh()
-                            } label: {
-                                Image(systemName: "arrow.clockwise")
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help("Refresh models list")
-                            .accessibilityLabel("Refresh models list")
-                        }
-                    }
-
-                    DisclosureGroup(isExpanded: $isOllamaSetupExpanded) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SetupStep(number: "1", title: "Download & install Ollama", detail: "Go to ollama.com and download the macOS app. Open it — it runs in the menu bar.") {
-                                Button("Open ollama.com") {
-                                    NSWorkspace.shared.open(URL(string: "https://ollama.com/download/mac")!)
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                            SetupStep(number: "2", title: "Make sure Ollama is running", detail: "You should see the llama icon in your menu bar. If not — launch Ollama from Applications.") {
-                                EmptyView()
-                            }
-                            SetupStep(number: "3", title: "Download a model below", detail: "Use the \"Pull\" buttons in the Recommended Models section. qwen3-vl:8b is a good starting point (~6 GB).") {
-                                EmptyView()
-                            }
-                            SetupStep(number: "4", title: "That's it!", detail: "The server URL stays at http://localhost:11434 by default. Click \"Use\" next to any downloaded model.") {
-                                EmptyView()
-                            }
-                        }
-                        .padding(.vertical, 8)
-                    } label: {
-                        Text("How to set up Ollama")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                            .onTapGesture { isOllamaSetupExpanded.toggle() }
+                if AppleModelService.status != .unsupported {
+                    Section("AI") {
+                        AIProviderPicker(selection: $aiProvider)
+                        if aiProvider == .apple { AppleModelStatusView() }
                     }
                 }
 
-                if !server.isCloud {
-                    Section("Recommended Models") {
-                        ForEach(recommendedModels, id: \.name) { model in
-                            ModelRowView(
-                                model: model,
-                                installed: ollama.isInstalled(model.name),
-                                isSelected: ollamaModel == model.name,
-                                pull: ollama.pulls[model.name],
-                                onPull: { Task { await appState.downloadModel(model.name, server: server) } },
-                                onSelect: {
-                                    ollamaModel = model.name
-                                    appState.useModel(model.name)
-                                }
-                            )
-                        }
-                    }
+                if aiProvider == .ollama {
+                    ollamaSections
                 }
 
                 Section {
@@ -209,10 +117,12 @@ struct SettingsView: View {
 
             // Footer buttons
             HStack {
-                Button("Test Connection") {
-                    refresh()
+                if aiProvider == .ollama {
+                    Button("Test Connection") {
+                        refresh()
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
 
                 Spacer()
 
@@ -242,10 +152,124 @@ struct SettingsView: View {
         } message: { Text(verbatim: $0) }
     }
 
+    // MARK: - Ollama
+
+    @ViewBuilder
+    private var ollamaSections: some View {
+        Section("Ollama AI") {
+            LabeledContent("Server URL") {
+                HStack {
+                    field("http://localhost:11434", text: $ollamaURL)
+
+                    // Reachability indicator
+                    if let reachable {
+                        Image(systemName: reachable ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                            .foregroundStyle(reachable ? .green : .red)
+                            .accessibilityLabel(reachable ? "Connected" : "Not connected")
+                            .help(reachable ? "Connected" : "Not connected")
+                    }
+                }
+            }
+
+            LabeledContent("API Key") {
+                SecureField("", text: $apiKey, prompt: Text("Optional"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            if let warning = serverWarning {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            } else if let host = server.photoDestination(model: ollamaModel) {
+                Label("Photos you enrich are sent to \(host).", systemImage: "arrow.up.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("For Ollama Cloud, enter \(OllamaServer.cloudURL) as the server and your API key.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            LabeledContent("Model") {
+                HStack {
+                    field("Model name", text: $ollamaModel)
+
+                    Picker("", selection: $ollamaModel) {
+                        if !ollama.models.contains(ollamaModel) && !ollamaModel.isEmpty {
+                            Text(ollamaModel).tag(ollamaModel)
+                        }
+                        ForEach(ollama.models, id: \.self) { model in
+                            Text(model).tag(model)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 44)
+
+                    Button {
+                        refresh()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Refresh models list")
+                    .accessibilityLabel("Refresh models list")
+                }
+            }
+
+            DisclosureGroup(isExpanded: $isOllamaSetupExpanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    SetupStep(number: "1", title: "Download & install Ollama", detail: "Go to ollama.com and download the macOS app. Open it — it runs in the menu bar.") {
+                        Button("Open ollama.com") {
+                            NSWorkspace.shared.open(URL(string: "https://ollama.com/download/mac")!)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    SetupStep(number: "2", title: "Make sure Ollama is running", detail: "You should see the llama icon in your menu bar. If not — launch Ollama from Applications.") {
+                        EmptyView()
+                    }
+                    SetupStep(number: "3", title: "Download a model below", detail: "Use the \"Pull\" buttons in the Recommended Models section. qwen3-vl:8b is a good starting point (~6 GB).") {
+                        EmptyView()
+                    }
+                    SetupStep(number: "4", title: "That's it!", detail: "The server URL stays at http://localhost:11434 by default. Click \"Use\" next to any downloaded model.") {
+                        EmptyView()
+                    }
+                }
+                .padding(.vertical, 8)
+            } label: {
+                Text("How to set up Ollama")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { isOllamaSetupExpanded.toggle() }
+            }
+        }
+
+        if !server.isCloud {
+            Section("Recommended Models") {
+                ForEach(recommendedModels, id: \.name) { model in
+                    ModelRowView(
+                        model: model,
+                        installed: ollama.isInstalled(model.name),
+                        isSelected: ollamaModel == model.name,
+                        pull: ollama.pulls[model.name],
+                        onPull: { Task { await appState.downloadModel(model.name, server: server) } },
+                        onSelect: {
+                            ollamaModel = model.name
+                            appState.useModel(model.name)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     // MARK: - Actions
 
     private func populateFields() {
         cameraRootPath   = appState.cameraRoot?.path ?? ""
+        aiProvider       = appState.aiProvider
         ollamaURL        = appState.ollamaServer.url
         apiKey           = appState.ollamaServer.apiKey
         storedKey        = apiKey
@@ -276,6 +300,7 @@ struct SettingsView: View {
         if !cameraRootPath.isEmpty {
             appState.cameraRoot = URL(filePath: cameraRootPath)
         }
+        appState.useProvider(aiProvider)
         appState.ollamaModel      = ollamaModel
         appState.defaultCreator   = defaultCreator
         appState.defaultCopyright = defaultCopyright
@@ -301,7 +326,9 @@ struct SettingsView: View {
         if !server.apiKey.isEmpty && !server.canSendKey {
             return "The API key is only sent over a secure connection. Use an address that starts with https://."
         }
-        if server == checkedServer && ollama.status == .unauthorized { return "The API key wasn't accepted" }
+        if server == checkedServer && ollama.status == .unauthorized {
+            return server.apiKey.isEmpty ? "This server needs an API key" : "The API key wasn't accepted"
+        }
         return nil
     }
 

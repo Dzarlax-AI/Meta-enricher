@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: May 3, 2026**
+**Last updated: December 28, 2026**
 
 ## Overview
 
@@ -8,7 +8,7 @@ Meta Enricher is a local desktop application for Windows and macOS. It enriches 
 
 ## Data We Do Not Collect
 
-Meta Enricher does not collect, transmit, or store any personal data on remote servers. The developer has no access to your data.
+The developer does not collect or receive any of your data. Photos leave your computer only if you choose an AI server that runs elsewhere, as described below.
 
 ## Data Processed Locally
 
@@ -18,17 +18,18 @@ The app accesses the following data solely on your device:
 - **File system paths** — to locate your photo library folders.
 - **App settings** — stored locally in your user profile (Ollama URL, model name, default creator/copyright fields). Never transmitted anywhere.
 
-## AI Processing (Ollama)
+## AI Processing
 
 Meta Enricher can use an AI vision model to generate metadata suggestions for your photos:
 
-- **Local mode (default):** Photos are sent to Ollama running on your own machine (`localhost`). No data leaves your device.
-- **Cloud mode (optional):** If you configure an Ollama Cloud API key, photo thumbnails are sent to Ollama's servers for processing. In this case, Ollama's own privacy policy applies. Your API key is stored locally on your device only.
+- **Apple Intelligence (macOS 27 or later):** Apple's on-device model describes photos on your Mac. No data leaves your device.
+- **Local Ollama:** Photos are sent to Ollama running on your own machine (`localhost`). No data leaves your device.
+- **Ollama Cloud or another server (optional):** If you configure one, or select a cloud model in your local Ollama, a reduced copy of each photo you enrich is sent there, together with your session notes and the photo's title, description, keywords and location. The macOS app asks for your permission before it sends photos to a server for the first time. For Ollama Cloud, Ollama's own privacy policy applies. Your API key is stored on your device (in the Keychain on macOS) and is sent only to the server it belongs to.
 
 ## Third-Party Services
 
 - **Nominatim (OpenStreetMap):** If GPS coordinates are present in a photo, the app may perform a reverse geocoding request to `nominatim.openstreetmap.org` to obtain a city/country name. Only the GPS coordinates are sent. No photos or personal data are transmitted. See [OpenStreetMap Privacy Policy](https://wiki.osmfoundation.org/wiki/Privacy_Policy).
-- **Ollama Cloud (optional):** Only used if you explicitly enter an API key. See [Ollama Privacy Policy](https://ollama.com/privacy).
+- **Ollama Cloud (optional):** Only used if you enter an API key or select a cloud model. See [Ollama Privacy Policy](https://ollama.com/privacy).
 
 ## Data Storage
 

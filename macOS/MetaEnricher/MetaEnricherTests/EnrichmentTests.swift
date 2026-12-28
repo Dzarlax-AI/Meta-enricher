@@ -239,6 +239,7 @@ struct EnrichmentTests {
             UserDefaults.standard.removeObject(forKey: "ollamaURL")
         }
         let state = AppState(restoresLibrary: false)
+        state.aiProvider = .ollama
         try state.useServer(OllamaServer(url: "https://\(host)"))
         let photo = Photo(id: "a", url: URL(filePath: "/nonexistent.jpg"), meta: PhotoMeta())
         state.startBulkEnrichment([photo], fields: [.title], overwrite: true)
@@ -253,6 +254,39 @@ struct EnrichmentTests {
         #expect(runs == 2)
     }
 
+    // MARK: - Apple's model
+
+    @Test(arguments: [
+        (nil, false, .ready, .apple), (nil, true, .ready, .ollama), (nil, false, .turnedOff, .ollama),
+        ("apple", true, .downloading, .apple), ("apple", true, .unsupported, .ollama), ("ollama", false, .ready, .ollama)
+    ] as [(String?, Bool, AppleModelService.Status, AIProvider)])
+    func initialProvider(stored: String?, isSetUp: Bool, apple: AppleModelService.Status, expected: AIProvider) {
+        #expect(AppState.initialProvider(stored: stored, isSetUp: isSetUp, apple: apple) == expected)
+    }
+
+    @Test func placeholdersFromModelsAreLeftOut() {
+        let meta = PhotoPrompt.meta(
+            title: " Beach ", description: "null", keywords: ["Sea", "sea", "unknown"], city: "Unknown", country: "Iceland"
+        )
+        #expect(meta.title == "Beach")
+        #expect(meta.description == nil)
+        #expect(meta.keywords == ["Sea"])
+        #expect(meta.location == "Iceland")
+        #expect(PhotoPrompt.meta(title: nil, description: nil, keywords: [], city: "null", country: "N/A").location == nil)
+    }
+
+    @Test(.enabled(if: AppleModelService.status == .ready), .timeLimit(.minutes(1)))
+    func appleModelDescribesAPhoto() async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "photo.jpg")
+        try Self.sonyJPEG.write(to: url)
+        let meta = try await AppleModelService.enrichPhoto(
+            imageURL: url, sessionNotes: "", existingMeta: PhotoMeta(), fields: [.title, .description, .keywords]
+        )
+        #expect(meta.title != nil)
+        #expect(!meta.keywords.isEmpty)
+    }
+
     // MARK: - Bulk
 
     @Test func unreachableServerStopsTheBatchAndIsReported() async throws {
@@ -263,6 +297,7 @@ struct EnrichmentTests {
             return Photo(id: url.path, url: url, meta: PhotoMeta())
         }
         let state = AppState(restoresLibrary: false)
+        state.aiProvider = .ollama
         try state.useServer(OllamaServer(url: "http://127.0.0.1:1"))
         defer { UserDefaults.standard.removeObject(forKey: "ollamaURL") }
         state.startBulkEnrichment(photos, fields: [.title], overwrite: true)

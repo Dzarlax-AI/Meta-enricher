@@ -409,8 +409,7 @@ struct DetailView: View {
                 for: photo.url,
                 meta: context,
                 fields: enrichFields,
-                server: appState.ollamaServer,
-                model: appState.ollamaModel,
+                engine: appState.aiEngine,
                 sessionNotes: appState.sessionNotes
             )
             guard !Task.isCancelled else { return }

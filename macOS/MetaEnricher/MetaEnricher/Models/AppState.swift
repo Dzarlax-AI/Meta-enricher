@@ -34,6 +34,11 @@ final class AppState {
             Task { await loadSessions() }
         }
     }
+    var aiProvider = AppState.initialProvider(
+        stored: UserDefaults.standard.string(forKey: "aiProvider"),
+        isSetUp: UserDefaults.standard.bool(forKey: "hasCompletedOnboarding"),
+        apple: AppleModelService.status
+    )
     private(set) var ollamaServer = OllamaServer(
         url: UserDefaults.standard.string(forKey: "ollamaURL") ?? "http://localhost:11434"
     )

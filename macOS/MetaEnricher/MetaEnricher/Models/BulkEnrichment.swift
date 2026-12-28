@@ -38,7 +38,7 @@ extension AppState {
     }
 
     private func runBulkEnrichment(_ photos: [Photo], fields: Set<EnrichField>, overwrite: Bool) async {
-        let server = ollamaServer, model = ollamaModel, notes = sessionNotes
+        let engine = aiEngine, notes = sessionNotes
 
         for photo in photos {
             if Task.isCancelled { break }
@@ -49,7 +49,7 @@ extension AppState {
             do {
                 let suggestion = try await EnrichmentService.suggest(
                     for: photo.url, meta: photo.meta, fields: fields,
-                    server: server, model: model, sessionNotes: notes
+                    engine: engine, sessionNotes: notes
                 )
                 try Task.checkCancellation()
 
@@ -83,7 +83,8 @@ extension AppState {
     }
 
     static func needsAISetup(_ error: Error) -> Bool {
-        switch error as? OllamaError {
+        if case .notReady? = error as? AppleModelError { return true }
+        return switch error as? OllamaError {
         case .unreachable, .unauthorized, .insecureKey, .modelNotFound: true
         default: false
         }

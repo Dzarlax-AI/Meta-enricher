@@ -258,7 +258,7 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.bordered)
                 Spacer()
-                if appState.ollama.status != .reachable || !appState.ollama.isInstalled(appState.ollamaModel) {
+                if !appState.isAIReady {
                     Text("You can finish this later in Settings.")
                         .font(.caption)
                         .foregroundStyle(.secondary)

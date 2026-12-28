@@ -14,6 +14,20 @@ struct AISetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if AppleModelService.status != .unsupported {
+                AIProviderPicker(selection: Binding(get: { appState.aiProvider }, set: { appState.useProvider($0) }))
+            }
+            if appState.aiProvider == .apple {
+                AppleModelStatusView()
+            } else {
+                ollamaSetup
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var ollamaSetup: some View {
+        VStack(alignment: .leading, spacing: 16) {
             switch ollama.status {
             case .unknown, .checking:
                 HStack(spacing: 10) {
@@ -151,6 +165,60 @@ struct AISetupView: View {
     }
 
     private func step(_ icon: String, _ color: Color, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+        SetupStatusRow(icon: icon, color: color, title: title, detail: detail)
+    }
+
+    private func check() {
+        Task { await ollama.refresh(server) }
+    }
+}
+
+struct AIProviderPicker: View {
+    @Binding var selection: AIProvider
+
+    var body: some View {
+        Picker("Describe photos with", selection: $selection) {
+            Text("Apple Intelligence").tag(AIProvider.apple)
+            Text("Ollama").tag(AIProvider.ollama)
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// Apple's model needs no setup here, only Apple Intelligence itself.
+struct AppleModelStatusView: View {
+    @State private var status = AppleModelService.status
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            switch status {
+            case .ready:
+                SetupStatusRow(icon: "checkmark.circle.fill", color: .green, title: "AI is ready",
+                               detail: "Apple's model describes photos on this Mac. Nothing to install, and photos stay here. Ollama models are slower but usually more detailed.")
+            case .turnedOff:
+                SetupStatusRow(icon: "exclamationmark.triangle.fill", color: .orange, title: "Apple Intelligence is turned off",
+                               detail: "Turn it on in System Settings, or choose Ollama above.")
+            case .downloading:
+                SetupStatusRow(icon: "arrow.down.circle.fill", color: .appAmber, title: "macOS is still preparing Apple's model",
+                               detail: "This can take a while after Apple Intelligence is turned on. Keep the Mac online, or choose Ollama above.")
+            case .unsupported:
+                SetupStatusRow(icon: "exclamationmark.triangle.fill", color: .orange, title: "Apple's model isn't available on this Mac",
+                               detail: "It needs macOS 27 and a Mac with Apple Intelligence.")
+            }
+            if status != .ready {
+                Button("Check Again") { status = AppleModelService.status }
+            }
+        }
+    }
+}
+
+private struct SetupStatusRow: View {
+    let icon: String
+    let color: Color
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+
+    var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.title)
@@ -163,10 +231,6 @@ struct AISetupView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    private func check() {
-        Task { await ollama.refresh(server) }
     }
 }
 

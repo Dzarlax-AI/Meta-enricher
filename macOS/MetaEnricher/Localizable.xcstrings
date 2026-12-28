@@ -3256,16 +3256,6 @@
         }
       }
     },
-    "Only for Ollama Cloud or a protected server" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для Ollama Cloud или защищённого сервера"
-          }
-        }
-      }
-    },
     "Photos you enrich are sent to %@ and described by the model %@." : {
       "localizations" : {
         "ru" : {
@@ -3382,6 +3372,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Использовать сервер с API-ключом"
+          }
+        }
+      }
+    },
+    "AI" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
+          }
+        }
+      }
+    },
+    "Apple Intelligence" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence"
+          }
+        }
+      }
+    },
+    "Ollama" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ollama"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is turned off" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence выключен"
+          }
+        }
+      }
+    },
+    "Apple Intelligence isn't ready on this Mac." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence на этом Mac не готов к работе."
+          }
+        }
+      }
+    },
+    "Apple's model declined to describe this photo. You can switch to Ollama in Settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель Apple отказалась описывать это фото. В настройках можно переключиться на Ollama."
+          }
+        }
+      }
+    },
+    "Apple's model describes photos on this Mac. Nothing to install, and photos stay here. Ollama models are slower but usually more detailed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото описывает модель Apple прямо на этом Mac. Ничего устанавливать не нужно, фото никуда не отправляются. Модели Ollama медленнее, но обычно описывают подробнее."
+          }
+        }
+      }
+    },
+    "Apple's model isn't available on this Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель Apple недоступна на этом Mac"
+          }
+        }
+      }
+    },
+    "Describe photos with" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Описывать фото с помощью"
+          }
+        }
+      }
+    },
+    "It needs macOS 27 and a Mac with Apple Intelligence." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужны macOS 27 и Mac с поддержкой Apple Intelligence."
+          }
+        }
+      }
+    },
+    "This can take a while after Apple Intelligence is turned on. Keep the Mac online, or choose Ollama above." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После включения Apple Intelligence это может занять время. Не отключайте Mac от интернета или выберите Ollama выше."
+          }
+        }
+      }
+    },
+    "Turn it on in System Settings, or choose Ollama above." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включите его в Системных настройках или выберите Ollama выше."
+          }
+        }
+      }
+    },
+    "macOS is still preparing Apple's model" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ещё готовит модель Apple"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Необязательно"
+          }
+        }
+      }
+    },
+    "This server needs an API key" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этому серверу нужен API-ключ"
+          }
+        }
+      }
+    },
+    "For Ollama Cloud, enter %@ as the server and your API key." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для Ollama Cloud укажите сервер %@ и свой API-ключ."
           }
         }
       }

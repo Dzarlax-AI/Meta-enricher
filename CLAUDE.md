@@ -43,7 +43,9 @@ ollama pull qwen3-vl:8b         # Pull the default vision model
 
 **Sandbox & file access**: The app is sandboxed (`com.apple.security.app-sandbox`). User-selected folders are persisted via security-scoped bookmarks (`AppState.saveBookmark` / `restoreBookmark`) — never plain paths.
 
-**AI enrichment flow**: `OllamaService` resizes photo (max 1280px) → base64 JPEG (85%) → POST to Ollama `/api/generate` with JSON format → `ExifService` writes IPTC/XMP/TIFF tags via native `CGImageMetadata` (lossless). Location priority: embedded GPS → reverse geocode (Nominatim) → AI guess.
+**AI engines**: `AppState.aiEngine` is Apple's on-device model (`AppleModelService`, photos need macOS 27) or Ollama. `withPermissionToSendPhotos` asks before the first photo goes to another computer; start every enrichment through it.
+
+**Ollama flow**: `OllamaService` resizes photo (max 1280px) → base64 JPEG (85%) → POST to Ollama `/api/generate` with JSON format → `ExifService` writes IPTC/XMP/TIFF tags via native `CGImageMetadata` (lossless). Location priority: embedded GPS → reverse geocode (Nominatim) → AI guess.
 
 **Metadata tags written** (via `ExifService.writeMeta`):
 - IPTC: ObjectName, CaptionAbstract, Keywords, City, CountryPrimaryLocationName, Byline, Copyright
@@ -71,7 +73,9 @@ All settings via UI + UserDefaults (no env vars):
 
 | Setting | Default | UserDefaults key |
 |---------|---------|------------------|
+| AI | Apple Intelligence if it is ready on a new setup, otherwise Ollama | `aiProvider` |
 | Ollama URL | `http://localhost:11434` | `ollamaURL` |
+| Ollama API key | _(none)_ | Keychain, one per server (`APIKeyStore`) |
 | Ollama Model | `qwen3-vl:8b` (`qwen2.5vl` for setups older than this default) | `ollamaModel` |
 | Camera root | _(user selects)_ | `cameraRootBookmark` (security-scoped) |
 
