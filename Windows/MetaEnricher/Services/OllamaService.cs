@@ -6,7 +6,6 @@ using System.Net.Http;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using MetaEnricher.Models;
 using Windows.Graphics.Imaging;
@@ -179,7 +178,7 @@ public class OllamaService
 
         System.Diagnostics.Debug.WriteLine($"[Ollama] Extracted content ({responseContent.Length} chars): {responseContent.Substring(0, Math.Min(500, responseContent.Length))}");
 
-        return ParseResponse(responseContent, existingMeta, fields);
+        return OllamaResponseParser.Parse(responseContent, existingMeta, fields);
     }
 
     private string BuildPrompt(string sessionNotes, PhotoMeta existingMeta, HashSet<EnrichField> fields)
@@ -216,93 +215,6 @@ public class OllamaService
 
         return sb.ToString();
     }
-
-    private PhotoMeta ParseResponse(string responseText, PhotoMeta existingMeta, HashSet<EnrichField> fields)
-    {
-        // Strip <think>...</think> blocks
-        responseText = Regex.Replace(responseText, @"<think>.*?</think>", "", RegexOptions.Singleline);
-
-        // Strip markdown fences
-        responseText = Regex.Replace(responseText, @"```[a-z]*\n?", "");
-
-        // Extract {} bounds
-        var start = responseText.IndexOf('{');
-        var end = responseText.LastIndexOf('}');
-        if (start >= 0 && end > start)
-            responseText = responseText[start..(end + 1)];
-
-        var meta = new PhotoMeta
-        {
-            Title = existingMeta.Title,
-            Description = existingMeta.Description,
-            Keywords = new List<string>(existingMeta.Keywords),
-            Location = existingMeta.Location,
-            LocationSource = existingMeta.LocationSource,
-            DateTimeOriginal = existingMeta.DateTimeOriginal,
-            Make = existingMeta.Make,
-            Model = existingMeta.Model,
-            FocalLength = existingMeta.FocalLength,
-            Aperture = existingMeta.Aperture,
-            ShutterSpeed = existingMeta.ShutterSpeed,
-            Iso = existingMeta.Iso,
-            Rating = existingMeta.Rating,
-            Creator = existingMeta.Creator,
-            Copyright = existingMeta.Copyright,
-            GpsLat = existingMeta.GpsLat,
-            GpsLon = existingMeta.GpsLon,
-        };
-
-        try
-        {
-            using var doc = JsonDocument.Parse(responseText);
-            var root = doc.RootElement;
-
-            if (fields.Contains(EnrichField.Title) && root.TryGetProperty("title", out var title))
-                meta.Title = NullIfEmpty(title.GetString());
-
-            if (fields.Contains(EnrichField.Description) && root.TryGetProperty("description", out var desc))
-                meta.Description = NullIfEmpty(desc.GetString());
-
-            if (fields.Contains(EnrichField.Keywords) && root.TryGetProperty("keywords", out var kws))
-            {
-                meta.Keywords = new List<string>();
-                foreach (var kw in kws.EnumerateArray())
-                {
-                    var s = kw.GetString();
-                    if (!string.IsNullOrWhiteSpace(s))
-                        meta.Keywords.Add(s);
-                }
-            }
-
-            if (fields.Contains(EnrichField.Location))
-            {
-                string? city = null, country = null;
-                if (root.TryGetProperty("city", out var c) && c.ValueKind != JsonValueKind.Null)
-                    city = c.GetString();
-                if (root.TryGetProperty("country", out var co) && co.ValueKind != JsonValueKind.Null)
-                    country = co.GetString();
-
-                var parts = new List<string>();
-                if (!string.IsNullOrWhiteSpace(city)) parts.Add(city!);
-                if (!string.IsNullOrWhiteSpace(country)) parts.Add(country!);
-                if (parts.Count > 0)
-                {
-                    meta.Location = string.Join(", ", parts);
-                    meta.LocationSource = "ai";
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"[Ollama] ParseResponse failed: {ex.Message}");
-            System.Diagnostics.Debug.WriteLine($"[Ollama] Attempted to parse: {responseText.Substring(0, Math.Min(300, responseText.Length))}");
-        }
-
-        return meta;
-    }
-
-    private static string? NullIfEmpty(string? s) =>
-        string.IsNullOrWhiteSpace(s) ? null : s;
 
     private static async Task<byte[]> ResizeAndEncodeAsync(string filePath, int maxSize)
     {

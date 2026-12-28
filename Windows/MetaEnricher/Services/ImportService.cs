@@ -10,7 +10,12 @@ namespace MetaEnricher.Services;
 
 public record ImportItem(string SourcePath, string DestPath, string FileName, DateTime Date, bool IsNew);
 public record ScanResult(List<ImportItem> NewFiles, int AlreadyCopied, int TotalOnCard);
-public record ImportProgress(int Total, int Copied, string CurrentFile, bool Done, string? Error);
+public record ImportProgress(
+    int Total, int Copied, int AlreadyThere, int Failed, string CurrentFile,
+    bool Done, bool Cancelled, string? Error)
+{
+    public int Processed => Copied + AlreadyThere + Failed;
+}
 
 public class ImportService
 {
@@ -49,10 +54,12 @@ public class ImportService
                 allFiles = Directory.EnumerateFiles(sourceDcimPath, "*", SearchOption.AllDirectories)
                     .Where(f => allExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
                     .Where(f => !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
                     .ToList();
             }
             catch { }
 
+            var names = new ImportNameResolver();
             var newFiles = new List<ImportItem>();
             int alreadyCopied = 0;
 
@@ -64,15 +71,24 @@ public class ImportService
                 var ext     = Path.GetExtension(file).ToLowerInvariant();
                 var subDir  = RawExtensions.Contains(ext) ? AppConstants.RawSubFolder : AppConstants.OriginalsSubFolder;
                 var destDir  = Path.Combine(destPath, year, dateStr, subDir);
-                var destFile = Path.Combine(destDir, Path.GetFileName(file));
 
-                bool exists = File.Exists(destFile) &&
-                              new FileInfo(file).Length == new FileInfo(destFile).Length;
+                ImportTarget target;
+                try
+                {
+                    target = names.Resolve(file, destDir);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Could not compare. List it as new: the import tries again and reports the error.
+                    target = new ImportTarget(Path.Combine(destDir, Path.GetFileName(file)), false);
+                }
 
-                if (exists)
+                // The same photo twice on the card is listed twice: if one copy turns out to be
+                // unreadable, the import still has the other. It skips the second one otherwise.
+                if (target.AlreadyInLibrary)
                     alreadyCopied++;
                 else
-                    newFiles.Add(new ImportItem(file, destFile, Path.GetFileName(file), date, true));
+                    newFiles.Add(new ImportItem(file, target.DestPath, Path.GetFileName(file), date, true));
             }
 
             return new ScanResult(newFiles, alreadyCopied, allFiles.Count);
@@ -87,24 +103,42 @@ public class ImportService
     {
         await Task.Run(() =>
         {
-            int total  = items.Count;
-            int copied = 0;
+            int copied = 0, alreadyThere = 0, failed = 0;
+            bool cancelled = false;
+            // Resolve names again: the library may have changed since the scan.
+            var names = new ImportNameResolver();
+
+            void Report(string file, bool done = false, string? error = null) =>
+                progress.Report(new ImportProgress(
+                    items.Count, copied, alreadyThere, failed, file, done, cancelled, error));
 
             foreach (var item in items)
             {
-                if (ct.IsCancellationRequested) break;
+                if (ct.IsCancellationRequested) { cancelled = true; break; }
 
-                progress.Report(new ImportProgress(total, copied, item.FileName, false, null));
+                Report(item.FileName);
                 try
                 {
-                    if (File.Exists(item.DestPath)) { copied++; continue; }
-                    Directory.CreateDirectory(Path.GetDirectoryName(item.DestPath)!);
-                    File.Copy(item.SourcePath, item.DestPath);
+                    var target = names.Resolve(item.SourcePath, Path.GetDirectoryName(item.DestPath)!);
+                    if (target.AlreadyInLibrary) { alreadyThere++; continue; }
+
+                    try
+                    {
+                        CopyViaTempFile(item.SourcePath, target.DestPath);
+                        names.Commit(target.DestPath);
+                    }
+                    catch
+                    {
+                        // Nothing was stored, so an identical photo later on must not be skipped.
+                        names.Release(target.DestPath);
+                        throw;
+                    }
                     copied++;
                 }
                 catch (Exception ex)
                 {
-                    progress.Report(new ImportProgress(total, copied, item.FileName, false, ex.Message));
+                    failed++;
+                    Report(item.FileName, error: $"{item.FileName}: {ex.Message}");
                 }
             }
 
@@ -120,8 +154,38 @@ public class ImportService
                 try { Directory.CreateDirectory(Path.Combine(dateDir!, picksFolderName)); } catch { }
             }
 
-            progress.Report(new ImportProgress(total, copied, "", true, null));
+            Report("", done: true);
         }, ct);
+    }
+
+    /// <summary>
+    /// Copies to a temporary name first, so an interrupted copy never looks like a photo.
+    /// Never overwrites an existing destination.
+    /// </summary>
+    private static void CopyViaTempFile(string sourcePath, string destPath)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        // Unique, so that two imports into the same folder never touch each other's file.
+        var tempPath = $"{destPath}.{Guid.NewGuid():N}.importing";
+        try
+        {
+            File.Copy(sourcePath, tempPath);
+            File.Move(tempPath, destPath, overwrite: false);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    // Photos locked in the camera are read-only, and File.Copy keeps that attribute.
+                    File.SetAttributes(tempPath, FileAttributes.Normal);
+                    File.Delete(tempPath);
+                }
+            }
+            catch { }
+            throw;
+        }
     }
 
     private static DateTime ExtractDate(string filePath)

@@ -140,7 +140,9 @@ public class ExifService
         var exifTool = FindExifTool()
             ?? throw new InvalidOperationException(ExifToolMissingMessage());
 
-        await RunExifToolAsync(exifTool, BuildExifToolArgs(filePath, meta));
+        await RunExifToolAsync(exifTool, ExifToolArguments.ForWrite(filePath, meta));
+        if (ExifToolArguments.ForIptcWrite(filePath, meta) is { } iptcArgs)
+            await RunExifToolAsync(exifTool, iptcArgs);
     }
 
     public async Task RotateOrientationAsync(string filePath, bool clockwise)
@@ -155,111 +157,54 @@ public class ExifService
         // For simplicity, just set to landscape (1) then rotate
         int orientationValue = clockwise ? 6 : 8;
 
-        var args = $"-Orientation#={orientationValue} -overwrite_original \"{filePath}\"";
-        await RunExifToolAsync(exifTool, args);
+        await RunExifToolAsync(exifTool, new[]
+        {
+            $"-Orientation#={orientationValue}", "-overwrite_original", filePath
+        });
     }
 
-    private string BuildExifToolArgs(string filePath, MetaWrite meta)
-    {
-        var sb = new StringBuilder();
-        sb.Append("-overwrite_original ");
-
-        if (meta.Title != null)
-        {
-            var escaped = meta.Title.Replace("\"", "\\\"");
-            sb.Append($"\"-Title={escaped}\" ");
-            sb.Append($"\"-ObjectName={escaped}\" ");
-            sb.Append($"\"-XMP-dc:Title={escaped}\" ");
-        }
-
-        if (meta.Description != null)
-        {
-            var escaped = meta.Description.Replace("\"", "\\\"");
-            sb.Append($"\"-Description={escaped}\" ");
-            sb.Append($"\"-Caption-Abstract={escaped}\" ");
-            sb.Append($"\"-XMP-dc:Description={escaped}\" ");
-        }
-
-        if (meta.Keywords != null)
-        {
-            foreach (var kw in meta.Keywords)
-            {
-                var escaped = kw.Replace("\"", "\\\"");
-                sb.Append($"\"-Subject={escaped}\" ");
-                sb.Append($"\"-Keywords={escaped}\" ");
-            }
-        }
-
-        if (meta.City != null)
-        {
-            var escaped = meta.City.Replace("\"", "\\\"");
-            sb.Append($"\"-City={escaped}\" ");
-            sb.Append($"\"-XMP-photoshop:City={escaped}\" ");
-        }
-
-        if (meta.Country != null)
-        {
-            var escaped = meta.Country.Replace("\"", "\\\"");
-            sb.Append($"\"-Country-PrimaryLocationName={escaped}\" ");
-            sb.Append($"\"-XMP-photoshop:Country={escaped}\" ");
-        }
-
-        if (meta.Creator != null)
-        {
-            var escaped = meta.Creator.Replace("\"", "\\\"");
-            sb.Append($"\"-Artist={escaped}\" ");
-            sb.Append($"\"-XMP-dc:Creator={escaped}\" ");
-        }
-
-        if (meta.Copyright != null)
-        {
-            var escaped = meta.Copyright.Replace("\"", "\\\"");
-            sb.Append($"\"-Copyright={escaped}\" ");
-            sb.Append($"\"-XMP-dc:Rights={escaped}\" ");
-        }
-
-        if (meta.GpsLat.HasValue && meta.GpsLon.HasValue)
-        {
-            var latRef = meta.GpsLat.Value >= 0 ? "N" : "S";
-            var lonRef = meta.GpsLon.Value >= 0 ? "E" : "W";
-            sb.Append($"\"-GPSLatitude={Math.Abs(meta.GpsLat.Value)}\" ");
-            sb.Append($"\"-GPSLongitude={Math.Abs(meta.GpsLon.Value)}\" ");
-            sb.Append($"\"-GPSLatitudeRef={latRef}\" ");
-            sb.Append($"\"-GPSLongitudeRef={lonRef}\" ");
-        }
-
-        if (meta.Rating.HasValue)
-        {
-            sb.Append($"\"-Rating={meta.Rating.Value}\" ");
-            sb.Append($"\"-XMP:Rating={meta.Rating.Value}\" ");
-        }
-
-        sb.Append($"\"{filePath}\"");
-        return sb.ToString();
-    }
-
-    private async Task RunExifToolAsync(string exifTool, string args)
+    private static async Task RunExifToolAsync(string exifTool, IEnumerable<string> args)
     {
         var psi = new ProcessStartInfo
         {
             FileName = exifTool,
-            Arguments = args,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        // The arguments go through stdin as an argfile. The Windows command line would need
+        // quoting and would lose characters outside the system code page.
+        psi.ArgumentList.Add("-charset");
+        psi.ArgumentList.Add("filename=UTF8");
+        psi.ArgumentList.Add("-@");
+        psi.ArgumentList.Add("-");
 
         using var process = Process.Start(psi)
             ?? throw new InvalidOperationException("Failed to start exiftool process.");
 
-        await process.WaitForExitAsync();
+        // Read both pipes while exiftool runs: it blocks forever once a pipe is full.
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+
+        try
+        {
+            await process.StandardInput.WriteAsync(ExifToolArguments.ToArgFile(args));
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // exiftool exited before reading its arguments; the exit code and stderr say why.
+        }
+
+        await Task.WhenAll(stdout, stderr, process.WaitForExitAsync());
 
         if (process.ExitCode != 0)
-        {
-            var err = await process.StandardError.ReadToEndAsync();
-            throw new InvalidOperationException($"exiftool failed: {err}");
-        }
+            throw new InvalidOperationException($"exiftool failed: {await stderr}");
     }
 
     private string? FindExifTool()

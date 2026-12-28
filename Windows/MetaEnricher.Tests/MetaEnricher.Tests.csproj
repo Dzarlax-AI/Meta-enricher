@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the logic that does not depend on WinUI. The sources are linked rather than
+       referenced as a project, so the tests also build and run on macOS and Linux. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\MetaEnricher\AppConstants.cs" Link="App\AppConstants.cs" />
+    <Compile Include="..\MetaEnricher\Models\PhotoMeta.cs" Link="App\PhotoMeta.cs" />
+    <Compile Include="..\MetaEnricher\Services\ExifService.cs" Link="App\ExifService.cs" />
+    <Compile Include="..\MetaEnricher\Services\ExifToolArguments.cs" Link="App\ExifToolArguments.cs" />
+    <Compile Include="..\MetaEnricher\Services\GeocodingService.cs" Link="App\GeocodingService.cs" />
+    <Compile Include="..\MetaEnricher\Services\ImportNameResolver.cs" Link="App\ImportNameResolver.cs" />
+    <Compile Include="..\MetaEnricher\Services\ImportService.cs" Link="App\ImportService.cs" />
+    <Compile Include="..\MetaEnricher\Services\OllamaResponseParser.cs" Link="App\OllamaResponseParser.cs" />
+    <Compile Include="..\MetaEnricher\Services\PhotoFileComparer.cs" Link="App\PhotoFileComparer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="TestData\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MetadataExtractor" Version="2.8.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>

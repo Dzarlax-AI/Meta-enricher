@@ -94,6 +94,10 @@ Built with C# + WinUI 3 / Windows App SDK 1.6, .NET 9, single-project MSIX (no s
 
   Build via `Windows\build-msix.ps1` (dotnet publish for both archs → `makeappx bundle` → zip to `.msixupload`). The VS "Create App Packages" wizard is unreliable for self-contained single-project MSIX (fails with `0x80080203` missing AppxManifest.xml).
 
+### Tests
+
+`dotnet test Windows/MetaEnricher.Tests` covers the logic that does not depend on WinUI (import, exiftool arguments, Ollama response parsing). The project links the source files, so it also runs on macOS and Linux with the .NET 9 SDK. Tests that need the real `exiftool.exe` are skipped if it is not on `PATH`. `.github/workflows/windows-ci.yml` runs all tests and builds the app on every PR that touches `Windows/`.
+
 ### Configuration knobs in `MetaEnricher.csproj`
 
 - `SelfContained` / `WindowsAppSDKSelfContained` — `true` for Release.
