@@ -96,7 +96,7 @@ Built with C# + WinUI 3 / Windows App SDK 1.6, .NET 9, single-project MSIX (no s
 
 ### Tests
 
-`dotnet test Windows/MetaEnricher.Tests` covers the logic that does not depend on WinUI (import, exiftool arguments, Ollama response parsing). The project links the source files, so it also runs on macOS and Linux with the .NET 9 SDK.
+`dotnet test Windows/MetaEnricher.Tests` covers the logic that does not depend on WinUI (import, exiftool arguments, Ollama response parsing). The project links the source files, so it also runs on macOS and Linux with the .NET 9 SDK. Tests that need the real `exiftool.exe` are skipped if it is not on `PATH`. `.github/workflows/windows-ci.yml` runs all tests and builds the app on every PR that touches `Windows/`.
 
 ### Configuration knobs in `MetaEnricher.csproj`
 

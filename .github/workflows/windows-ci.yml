@@ -1,0 +1,75 @@
+name: Windows CI
+
+on:
+  pull_request:
+    paths:
+      - 'Windows/**'
+      - '.github/workflows/windows-ci.yml'
+      - 'global.json'
+  push:
+    branches: [main]
+    paths:
+      - 'Windows/**'
+      - '.github/workflows/windows-ci.yml'
+      - 'global.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      # Same download as in release.yml, so the tests use the exiftool.exe that ships.
+      - name: Download exiftool
+        shell: pwsh
+        run: |
+          $ver = (Invoke-WebRequest "https://exiftool.org/ver.txt").Content.Trim()
+          Invoke-WebRequest "https://exiftool.org/exiftool-${ver}_64.zip" -OutFile exiftool.zip
+          Expand-Archive exiftool.zip -DestinationPath exiftool_tmp
+          $exe = Get-ChildItem exiftool_tmp -Filter "*.exe" -Recurse | Select-Object -First 1
+          Rename-Item $exe.FullName exiftool.exe
+          $exe.DirectoryName | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Test
+        run: dotnet test Windows/MetaEnricher.Tests --logger "console;verbosity=normal"
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      # The WinUI build needs a task DLL that only ships with Visual Studio; see release.yml.
+      - name: Patch dotnet SDK with PriGen DLL from Visual Studio
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath  = & $vswhere -latest -property installationPath
+          $vsAppx = Get-ChildItem "$vsPath\MSBuild" -Filter AppxPackage -Recurse -Directory `
+            | Where-Object { Test-Path "$($_.FullName)\Microsoft.Build.Packaging.Pri.Tasks.dll" } `
+            | Select-Object -First 1
+          if (-not $vsAppx) { throw "AppxPackage folder with PriGen DLL not found in VS" }
+          $sdkBase = "C:\Program Files\dotnet\sdk\$((& dotnet --version).Trim())"
+          if (-not (Test-Path $sdkBase)) { throw "Active SDK not found at $sdkBase" }
+          $target = Join-Path $sdkBase "Microsoft\VisualStudio\$($vsAppx.Parent.Name)\AppxPackage"
+          New-Item -ItemType Directory -Path $target -Force | Out-Null
+          Copy-Item "$($vsAppx.FullName)\*" $target -Force -Recurse
+
+      - name: Build app (x64)
+        run: dotnet build Windows/MetaEnricher/MetaEnricher.csproj -c Debug -r win-x64 -p:Platform=x64

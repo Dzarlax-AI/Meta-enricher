@@ -19,6 +19,9 @@
     <Compile Include="..\MetaEnricher\Services\PhotoFileComparer.cs" Link="App\PhotoFileComparer.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Update="TestData\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MetadataExtractor" Version="2.8.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
