@@ -158,6 +158,58 @@ public sealed class ImportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnreadableFolder_IsReported_AndTheRestIsStillListed()
+    {
+        AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
+        AddToCard("101MSDCF/DSC0002.JPG", Bytes(1000, 2));
+        AddToCard("102MSDCF/DSC0003.JPG", Bytes(1000, 3));
+        var blocked = Path.Combine(Card, "101MSDCF");
+
+        SetReadable(blocked, false);
+        try
+        {
+            var scan = await ImportService.Instance.ScanAsync(Card, Library);
+
+            Assert.Equal(new[] { "DSC0001.JPG", "DSC0003.JPG" }, scan.NewFiles.Select(f => f.FileName));
+            Assert.StartsWith(blocked, Assert.Single(scan.ReadErrors));
+        }
+        finally
+        {
+            SetReadable(blocked, true);
+        }
+
+        Assert.Empty((await ImportService.Instance.ScanAsync(Card, Library)).ReadErrors);
+    }
+
+    [Fact]
+    public async Task MissingSource_IsReported()
+    {
+        var scan = await ImportService.Instance.ScanAsync(Card, Library);
+
+        Assert.Empty(scan.NewFiles);
+        Assert.Single(scan.ReadErrors);
+    }
+
+    // Does not work on Linux as root, which may read everything.
+    private static void SetReadable(string dir, bool readable)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // *S-1-1-0 is "Everyone"; RD is the right to list a folder.
+            string[] args = readable ? [dir, "/remove:d", "*S-1-1-0"] : [dir, "/deny", "*S-1-1-0:(RD)"];
+            using var icacls = System.Diagnostics.Process.Start("icacls", args);
+            icacls.WaitForExit();
+            Assert.Equal(0, icacls.ExitCode);
+        }
+        else
+        {
+            File.SetUnixFileMode(dir, readable
+                ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                : UnixFileMode.None);
+        }
+    }
+
+    [Fact]
     public void Release_MakesTheNameAndContentAvailableAgain()
     {
         AddToCard("100MSDCF/DSC0001.JPG", Bytes(1000, 1));
