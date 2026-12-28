@@ -25,3 +25,6 @@ Windows/.vs/
 
 # Claude Code personal memory
 .claude/
+
+# Xcode per-user state
+xcuserdata/

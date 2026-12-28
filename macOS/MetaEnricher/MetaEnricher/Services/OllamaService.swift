@@ -41,13 +41,12 @@ actor OllamaService {
 
     // MARK: - Model Pull
 
-    struct PullProgress: Sendable {
+    nonisolated struct PullProgress: Sendable {
         var status: String = ""
         var total: Int64   = 0
         var completed: Int64 = 0
         var fraction: Double { total > 0 ? Double(completed) / Double(total) : -1 }
         var isDone: Bool   { status == "success" }
-        var isError: Bool  { status.hasPrefix("error") }
     }
 
     func pullModel(
@@ -62,29 +61,25 @@ actor OllamaService {
         request.httpBody = try JSONSerialization.data(withJSONObject: ["name": name, "stream": true])
         request.timeoutInterval = 3600 // large models take a while
 
-        let (bytes, _) = try await URLSession.shared.bytes(for: request)
-        var buffer = ""
-        for try await byte in bytes {
-            let ch = Character(UnicodeScalar(byte))
-            if ch == "\n" {
-                let line = buffer.trimmingCharacters(in: .whitespaces)
-                buffer = ""
-                guard !line.isEmpty,
-                      let data = line.data(using: .utf8),
-                      let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                else { continue }
-
-                var prog = PullProgress()
-                prog.status    = dict["status"] as? String ?? ""
-                prog.total     = (dict["total"]     as? Int64) ?? Int64(dict["total"]     as? Int ?? 0)
-                prog.completed = (dict["completed"] as? Int64) ?? Int64(dict["completed"] as? Int ?? 0)
-                onProgress(prog)
-
-                if prog.isDone || prog.isError { break }
-            } else {
-                buffer.append(ch)
-            }
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        for try await line in bytes.lines {
+            guard let progress = try parsePullLine(line) else { continue }
+            onProgress(progress)
+            if progress.isDone { return }
         }
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        throw OllamaError.badResponse(code == 200 ? String(localized: "Download ended before it was complete") : "HTTP \(code)")
+    }
+
+    /// Ollama reports failures such as an unknown model as an `error` field in the stream.
+    nonisolated func parsePullLine(_ line: String) throws -> PullProgress? {
+        guard let dict = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return nil }
+        if let error = dict["error"] as? String { throw OllamaError.badResponse(error) }
+        return PullProgress(
+            status: dict["status"] as? String ?? "",
+            total: (dict["total"] as? NSNumber)?.int64Value ?? 0,
+            completed: (dict["completed"] as? NSNumber)?.int64Value ?? 0
+        )
     }
 
     // MARK: - Enrichment
@@ -158,10 +153,18 @@ actor OllamaService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, response) = try await session.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            let body = String(data: data, encoding: .utf8) ?? ""
-            throw OllamaError.badResponse(body)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError
+            where [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet].contains(error.code) {
+            throw OllamaError.unreachable(baseURL)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        guard status == 200 else {
+            if status == 404 { throw OllamaError.modelNotFound(model) }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            throw OllamaError.badResponse(json?["error"] as? String ?? String(decoding: data, as: UTF8.self))
         }
 
         let generateResponse = try JSONDecoder().decode(OllamaGenerateResponse.self, from: data)
@@ -221,7 +224,7 @@ actor OllamaService {
 
     // MARK: - JSON Parsing
 
-    nonisolated private func parseMetaJSON(_ raw: String) throws -> PhotoMeta {
+    nonisolated func parseMetaJSON(_ raw: String) throws -> PhotoMeta {
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             print("[OllamaService] ⚠️ Model returned an empty response — model may still be loading or ran out of context.")
             throw OllamaError.parseError("Empty response from model")
@@ -229,11 +232,9 @@ actor OllamaService {
 
         // Strip Qwen3 thinking blocks <think>...</think> if present
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let thinkStart = text.range(of: "<think>"),
-           let thinkEnd   = text.range(of: "</think>") {
-            text.removeSubrange(thinkStart.lowerBound...thinkEnd.upperBound)
-            text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        text = text
+            .replacingOccurrences(of: #"<think>[\s\S]*?</think>"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("```") {
             let lines = text.components(separatedBy: "\n")
             let stripped = lines.dropFirst().dropLast()
@@ -269,7 +270,6 @@ actor OllamaService {
         case let (nil, co?): meta.location = co
         default: break
         }
-        meta.locationSource = "ai"
 
         return meta
     }
@@ -277,30 +277,34 @@ actor OllamaService {
 
 // MARK: - Response Models
 
-private struct OllamaTagsResponse: Decodable, Sendable {
+private nonisolated struct OllamaTagsResponse: Decodable, Sendable {
     struct Model: Decodable, Sendable { let name: String }
     let models: [Model]
 }
 
-private struct OllamaGenerateResponse: Decodable, Sendable {
+private nonisolated struct OllamaGenerateResponse: Decodable, Sendable {
     let response: String
     let thinking: String?
 }
 
 // MARK: - Errors
 
-enum OllamaError: LocalizedError {
+nonisolated enum OllamaError: LocalizedError {
     case invalidURL
+    case unreachable(String)
+    case modelNotFound(String)
     case badResponse(String)
     case imageLoadFailed
     case parseError(String)
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL:         return "Invalid Ollama URL"
-        case .badResponse(let s): return "Ollama bad response: \(s)"
-        case .imageLoadFailed:    return "Failed to load/resize image"
-        case .parseError(let s):  return "Failed to parse AI response: \(s)"
+        case .invalidURL:             String(localized: "The Ollama address in Settings is not valid.")
+        case .unreachable(let url):   String(localized: "Can't connect to Ollama at \(url). Make sure it is running.")
+        case .modelNotFound(let name): String(localized: "The AI model \(name) isn't downloaded.")
+        case .badResponse(let text):  String(localized: "Ollama reported an error: \(text)")
+        case .imageLoadFailed:        String(localized: "The photo could not be opened.")
+        case .parseError(let text):   String(localized: "The AI answer could not be understood: \(text)")
         }
     }
 }

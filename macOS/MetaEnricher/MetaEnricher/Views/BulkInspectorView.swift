@@ -2,10 +2,9 @@ import SwiftUI
 
 struct BulkInspectorView: View {
     @Environment(AppState.self) private var appState
-    let onEnrich: (Set<EnrichField>) async -> Void
+    let onEnrich: (Set<EnrichField>) -> Void
 
     @State private var enrichFields: Set<EnrichField> = Set(EnrichField.allCases)
-    @State private var isEnriching = false
 
     private var selectedCount: Int { appState.selectedPhotoIDs.count }
 
@@ -43,7 +42,7 @@ struct BulkInspectorView: View {
             Spacer()
 
             Button {
-                appState.selectedPhotoIDs = []
+                appState.clearSelection()
             } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
@@ -51,6 +50,7 @@ struct BulkInspectorView: View {
             }
             .buttonStyle(.plain)
             .help("Deselect all")
+            .accessibilityLabel("Deselect all")
         }
         .padding(16)
     }
@@ -93,35 +93,28 @@ struct BulkInspectorView: View {
             // Enrich button
             VStack(spacing: 6) {
                 Button {
-                    isEnriching = true
-                    Task {
-                        await onEnrich(enrichFields)
-                        isEnriching = false
-                    }
+                    onEnrich(enrichFields)
                 } label: {
-                    if isEnriching {
+                    if let progress = appState.bulkEnrichment {
                         HStack(spacing: 6) {
                             ProgressView().scaleEffect(0.8)
-                            Text("Enriching \(appState.enrichingIDs.count) photo\(appState.enrichingIDs.count == 1 ? "" : "s")…")
+                            Text("\(progress.processed) of \(progress.total)")
                         }
                         .frame(maxWidth: .infinity)
                     } else {
                         Label(
                             enrichFields.count == EnrichField.allCases.count
                                 ? "Enrich All Fields"
-                                : "Enrich \(enrichFields.count) field\(enrichFields.count == 1 ? "" : "s")",
+                                : "Enrich Fields (\(enrichFields.count))",
                             systemImage: "sparkles"
                         )
                         .frame(maxWidth: .infinity)
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(enrichFields.isEmpty || isEnriching)
-                .onChange(of: appState.enrichingIDs.isEmpty) { _, isEmpty in
-                    if isEmpty { isEnriching = false }
-                }
+                .disabled(enrichFields.isEmpty || appState.isBulkEnriching)
 
-                Text("\(selectedCount) photos will be processed sequentially")
+                Text("Photos are processed one by one and saved right away.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -142,7 +135,7 @@ struct BulkInspectorView: View {
                 .foregroundStyle(isSelected ? Color.appAmber : Color.secondary.opacity(0.4))
                 .frame(width: 20)
 
-            Text(field.displayName)
+            Text(verbatim: field.displayName)
                 .font(.callout)
                 .foregroundStyle(isSelected ? .primary : .secondary)
 
@@ -151,6 +144,8 @@ struct BulkInspectorView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .onTapGesture {
             withAnimation(.easeInOut(duration: 0.1)) {
                 if isSelected { enrichFields.remove(field) } else { enrichFields.insert(field) }
@@ -160,12 +155,13 @@ struct BulkInspectorView: View {
 
     // MARK: - Section Header
 
-    private func sectionHeader(_ title: String, icon: String) -> some View {
+    private func sectionHeader(_ title: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(Color.appAmber)
-            Text(title.uppercased())
+            Text(title)
+                .textCase(.uppercase)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .tracking(0.6)

@@ -69,7 +69,7 @@ MetaEnricher needs a vision model to enrich photos. Two options:
 **Local (private, free, requires GPU):**
 ```bash
 # https://ollama.com — install Ollama, then pull a vision model
-ollama pull qwen2.5vl
+ollama pull qwen3-vl:8b   # default on macOS; the Windows app uses qwen2.5vl
 ollama serve
 ```
 

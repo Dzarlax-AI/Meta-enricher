@@ -5,6 +5,8 @@ import SwiftUI
 extension Color {
     /// Warm amber — the app's brand color. Use instead of Color.appAmber.
     static let appAmber = Color("AccentColor")
+    /// Text and icons on amber. White has a contrast of only 1.7:1 there.
+    static let onAmber = Color.black.opacity(0.85)
 }
 
 // MARK: - Inspector Field Modifier

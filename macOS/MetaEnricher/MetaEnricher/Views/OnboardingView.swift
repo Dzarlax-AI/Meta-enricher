@@ -5,7 +5,7 @@ struct OnboardingView: View {
     @State private var step: OnboardingStep = .welcome
 
     enum OnboardingStep {
-        case welcome, metaEnricher, custom, done
+        case welcome, metaEnricher, custom, ai, done
     }
 
     var body: some View {
@@ -14,10 +14,11 @@ struct OnboardingView: View {
             case .welcome:   welcomeStep
             case .metaEnricher: metaEnricherStep
             case .custom:    customStep
+            case .ai:        aiStep
             case .done:      doneStep
             }
         }
-        .frame(width: 640, height: 480)
+        .frame(width: 640, height: 580)
         .animation(.easeInOut(duration: 0.25), value: step)
     }
 
@@ -41,12 +42,13 @@ struct OnboardingView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: 400)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 440)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
                     OnboardingFeatureRow(icon: "sparkles",        text: "AI fills in title, description, keywords and location")
-                    OnboardingFeatureRow(icon: "tag.fill",        text: "Writes IPTC, XMP and legacy EXIF tags via exiftool")
+                    OnboardingFeatureRow(icon: "tag.fill",        text: "Writes IPTC, XMP and legacy EXIF tags")
                     OnboardingFeatureRow(icon: "folder.fill",     text: "Organized session library — always know where your photos are")
                 }
                 .padding(.top, 4)
@@ -99,6 +101,22 @@ struct OnboardingView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Choose your library root folder")
+                            .font(.headline)
+                        HStack {
+                            Text(rootPath.isEmpty ? String(localized: "Not chosen") : rootPath)
+                                .foregroundStyle(rootPath.isEmpty ? .secondary : .primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button("Browse…") { browseRoot() }
+                                .buttonStyle(.bordered)
+                        }
+                        .padding(10)
+                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+                    }
+
                     Text("Your library will be organized like this:")
                         .foregroundStyle(.secondary)
 
@@ -114,22 +132,6 @@ struct OnboardingView: View {
                             WorkflowStep(n: "4", text: "Open MetaEnricher → enrich metadata with AI → publish")
                         }
                     }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Choose your library root folder")
-                            .font(.headline)
-                        HStack {
-                            Text(rootPath.isEmpty ? "Not chosen" : rootPath)
-                                .foregroundStyle(rootPath.isEmpty ? .secondary : .primary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Button("Browse…") { browseRoot() }
-                                .buttonStyle(.bordered)
-                        }
-                        .padding(10)
-                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
-                    }
                 }
                 .padding(24)
             }
@@ -140,7 +142,7 @@ struct OnboardingView: View {
                 Button("Back") { withAnimation { step = .welcome } }
                     .buttonStyle(.bordered)
                 Spacer()
-                Button("Get Started") {
+                Button("Continue") {
                     finishMetaEnricher()
                 }
                 .buttonStyle(.borderedProminent)
@@ -225,11 +227,44 @@ struct OnboardingView: View {
                 Button("Back") { withAnimation { step = .welcome } }
                     .buttonStyle(.bordered)
                 Spacer()
-                Button("Get Started") {
+                Button("Continue") {
                     finishCustom()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(libraryPath.isEmpty)
+            }
+            .padding(20)
+        }
+    }
+
+    // MARK: - AI Step
+
+    private var aiStep: some View {
+        VStack(spacing: 0) {
+            stepHeader(title: "Set Up AI", icon: "sparkles")
+
+            Divider()
+
+            AISetupView()
+                .padding(24)
+
+            Spacer()
+
+            Divider()
+
+            HStack {
+                Button("Back") {
+                    withAnimation { step = appState.librarySchema == .custom ? .custom : .metaEnricher }
+                }
+                .buttonStyle(.bordered)
+                Spacer()
+                if appState.ollama.status != .reachable || !appState.ollama.isInstalled(appState.ollamaModel) {
+                    Text("You can finish this later in Settings.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Continue") { withAnimation { step = .done } }
+                    .buttonStyle(.borderedProminent)
             }
             .padding(20)
         }
@@ -272,7 +307,7 @@ struct OnboardingView: View {
 
     // MARK: - Helpers
 
-    private func stepHeader(title: String, icon: String) -> some View {
+    private func stepHeader(title: LocalizedStringKey, icon: String) -> some View {
         HStack {
             Image(systemName: icon)
                 .font(.title2)
@@ -286,7 +321,7 @@ struct OnboardingView: View {
         .padding(.bottom, 16)
     }
 
-    private func folderRow(label: String, detail: String, path: Binding<String>, browse: @escaping () -> Void, optional: Bool = false) -> some View {
+    private func folderRow(label: LocalizedStringKey, detail: LocalizedStringKey, path: Binding<String>, browse: @escaping () -> Void, optional: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(label).font(.headline)
@@ -298,7 +333,7 @@ struct OnboardingView: View {
             }
             Text(detail).font(.caption).foregroundStyle(.secondary)
             HStack {
-                Text(path.wrappedValue.isEmpty ? "Not chosen" : path.wrappedValue)
+                Text(path.wrappedValue.isEmpty ? String(localized: "Not chosen") : path.wrappedValue)
                     .foregroundStyle(path.wrappedValue.isEmpty ? .secondary : .primary)
                     .lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -310,13 +345,13 @@ struct OnboardingView: View {
     }
 
     private func browseRoot() {
-        if let url = openPanel(message: "Choose your photo library root folder") {
+        if let url = openPanel(message: String(localized: "Choose your photo library root folder")) {
             rootPath = url.path
         }
     }
 
     private func browseLibrary() {
-        if let url = openPanel(message: "Choose your photo library root folder") {
+        if let url = openPanel(message: String(localized: "Choose your photo library root folder")) {
             libraryPath = url.path
             // Auto-detect picks folder name from existing structure
             let detected = ImportService.shared.detectPicksFolderName(in: url)
@@ -330,7 +365,7 @@ struct OnboardingView: View {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.message = message
-        panel.prompt = "Select"
+        panel.prompt = String(localized: "Select")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -338,7 +373,7 @@ struct OnboardingView: View {
         appState.librarySchema = .metaEnricher
         appState.cameraRoot = URL(filePath: rootPath)
         UserDefaults.standard.set(LibrarySchema.metaEnricher.rawValue, forKey: "librarySchema")
-        withAnimation { step = .done }
+        withAnimation { step = .ai }
     }
 
     private func finishCustom() {
@@ -347,12 +382,13 @@ struct OnboardingView: View {
         appState.picksFolderName = picksFolderName.trimmingCharacters(in: .whitespaces)
         UserDefaults.standard.set(LibrarySchema.custom.rawValue, forKey: "librarySchema")
         UserDefaults.standard.set(appState.picksFolderName, forKey: "picksFolderName")
-        withAnimation { step = .done }
+        withAnimation { step = .ai }
     }
 
     private func completeOnboarding() {
         appState.hasCompletedOnboarding = true
         UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
+        UserDefaults.standard.set(appState.ollamaModel, forKey: "ollamaModel")
     }
 }
 
@@ -360,7 +396,7 @@ struct OnboardingView: View {
 
 private struct OnboardingFeatureRow: View {
     let icon: String
-    let text: String
+    let text: LocalizedStringKey
 
     var body: some View {
         HStack(spacing: 12) {
@@ -381,8 +417,8 @@ private struct OnboardingFeatureRow: View {
 
 private struct SchemaOptionCard: View {
     let icon: String
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let recommended: Bool
     let action: () -> Void
 
@@ -476,7 +512,7 @@ private struct SchemaPreview: View {
 private struct LegendRow: View {
     let color: Color
     let label: String
-    let detail: String
+    let detail: LocalizedStringKey
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -497,7 +533,7 @@ private struct FolderRow: View {
     let depth: Int
     var bold = false
     var color: Color = .primary
-    var note: String? = nil
+    var note: LocalizedStringKey? = nil
 
     var body: some View {
         HStack(spacing: 4) {
@@ -526,7 +562,7 @@ private struct WorkflowStep: View {
         HStack(alignment: .top, spacing: 10) {
             Text(n)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onAmber)
                 .frame(width: 18, height: 18)
                 .background(Color.appAmber, in: Circle())
             Text(text)
@@ -563,7 +599,8 @@ private struct CustomSchemaPreview: View {
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 2)
 
-            ForEach(exampleStructure, id: \.0) { (line, isPicks) in
+            ForEach(Array(exampleStructure.enumerated()), id: \.offset) { _, item in
+                let (line, isPicks) = item
                 Text(line)
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(isPicks ? Color.appAmber : Color.primary)

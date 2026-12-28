@@ -3,7 +3,7 @@ import ImageIO
 
 // MARK: - MetaWrite
 
-struct MetaWrite: Sendable {
+nonisolated struct MetaWrite: Sendable {
     var title: String?
     var description: String?
     var keywords: [String]?
@@ -12,8 +12,24 @@ struct MetaWrite: Sendable {
     var rating: Int?
     var creator: String?
     var copyright: String?
-    var gpsLat: Double?
-    var gpsLon: Double?
+    var clearFields: Set<MetaWriteField> = []
+
+    /// Set the location from a "City, Country" string. A part that is missing is cleared,
+    /// so the previous city or country cannot survive next to the new value.
+    mutating func setLocation(_ location: String?) {
+        let parts = (location ?? "")
+            .split(separator: ",", maxSplits: 1)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        city = parts.first
+        country = parts.count > 1 ? parts[1] : nil
+        if city == nil { clearFields.insert(.city) }
+        if country == nil { clearFields.insert(.country) }
+    }
+}
+
+nonisolated enum MetaWriteField: Hashable, Sendable {
+    case title, description, keywords, city, country, rating, creator, copyright
 }
 
 // MARK: - ExifService
@@ -60,8 +76,8 @@ actor ExifService {
 
         // IPTC
         if let iptc = props[kCGImagePropertyIPTCDictionary] as? [CFString: Any] {
-            meta.title       = iptc[kCGImagePropertyIPTCObjectName] as? String
-            meta.description = iptc[kCGImagePropertyIPTCCaptionAbstract] as? String
+            meta.title       = nonEmpty(iptc[kCGImagePropertyIPTCObjectName] as? String)
+            meta.description = nonEmpty(iptc[kCGImagePropertyIPTCCaptionAbstract] as? String)
             if let kws = iptc[kCGImagePropertyIPTCKeywords] as? [String] {
                 meta.keywords = kws
             } else if let kw = iptc[kCGImagePropertyIPTCKeywords] as? String {
@@ -69,10 +85,16 @@ actor ExifService {
             }
             let city    = iptc[kCGImagePropertyIPTCCity] as? String
             let country = iptc[kCGImagePropertyIPTCCountryPrimaryLocationName] as? String
-            if let city, let country {
+            if let city = nonEmpty(city), let country = nonEmpty(country) {
                 meta.location = "\(city), \(country)"
             } else {
-                meta.location = city ?? country
+                meta.location = nonEmpty(city) ?? nonEmpty(country)
+            }
+            // ImageIO exposes xmp:Rating here; there is no "XMP" properties dictionary.
+            if let rating = iptc[kCGImagePropertyIPTCStarRating] as? NSNumber {
+                meta.rating = rating.intValue
+            } else if let rating = iptc[kCGImagePropertyIPTCStarRating] as? String {
+                meta.rating = Int(rating)
             }
         }
 
@@ -92,74 +114,14 @@ actor ExifService {
         if let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
             meta.make      = tiff[kCGImagePropertyTIFFMake] as? String
             meta.model     = tiff[kCGImagePropertyTIFFModel] as? String
-            meta.creator   = tiff[kCGImagePropertyTIFFArtist] as? String
-            meta.copyright = tiff[kCGImagePropertyTIFFCopyright] as? String
-        }
-
-        // XMP (rating, title/description fallback)
-        if let xmp = props["XMP" as CFString] as? [CFString: Any] {
-            if let rating = xmp["Rating" as CFString] as? Int {
-                meta.rating = rating
-            }
-            if meta.title == nil {
-                meta.title = (xmp["dc:title" as CFString] as? [String: String])?["x-default"]
-                    ?? xmp["dc:title" as CFString] as? String
-            }
-            if meta.description == nil {
-                meta.description = (xmp["dc:description" as CFString] as? [String: String])?["x-default"]
-                    ?? xmp["dc:description" as CFString] as? String
-            }
-            if meta.keywords.isEmpty {
-                if let subj = xmp["dc:subject" as CFString] as? [String] {
-                    meta.keywords = subj
-                }
-            }
+            meta.creator   = nonEmpty(tiff[kCGImagePropertyTIFFArtist] as? String)
+            meta.copyright = nonEmpty(tiff[kCGImagePropertyTIFFCopyright] as? String)
         }
 
         return meta
     }
 
-    // MARK: - Batch Reading via exiftool
-
-    /// Read metadata for multiple files in a single exiftool invocation.
-    func readMetaBatch(urls: [URL]) async -> [URL: PhotoMeta] {
-        guard !urls.isEmpty else { return [:] }
-
-        var args = ["-json", "-n",
-                    "-Title", "-Description", "-Keywords",
-                    "-City", "-Country", "-Rating",
-                    "-Creator", "-Copyright",
-                    "-DateTimeOriginal", "-Make", "-Model",
-                    "-FocalLength", "-Aperture", "-ShutterSpeed", "-ISO",
-                    "-GPSLatitude", "-GPSLongitude", "-GPSLatitudeRef", "-GPSLongitudeRef"]
-        args += urls.map(\.path)
-
-        let exiftoolPath = FileManager.default.fileExists(atPath: "/opt/homebrew/bin/exiftool") ? "/opt/homebrew/bin/exiftool" : "/usr/local/bin/exiftool"
-        guard let data = try? await runProcess(exiftoolPath, args: args) else {
-            // fallback: read individually via ImageIO
-            var result: [URL: PhotoMeta] = [:]
-            for url in urls {
-                result[url] = await readMeta(from: url)
-            }
-            return result
-        }
-
-        guard let jsonArray = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            var result: [URL: PhotoMeta] = [:]
-            for url in urls { result[url] = await readMeta(from: url) }
-            return result
-        }
-
-        var result: [URL: PhotoMeta] = [:]
-        for (index, dict) in jsonArray.enumerated() {
-            guard index < urls.count else { break }
-            let url = urls[index]
-            result[url] = parseExiftoolDict(dict)
-        }
-        return result
-    }
-
-    // MARK: - Writing via CGImageDestination (native, no exiftool, lossless)
+    // MARK: - Writing via CGImageDestination (lossless: pixels are not re-encoded)
 
     func writeMeta(to url: URL, meta: MetaWrite) async throws {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
@@ -168,6 +130,7 @@ actor ExifService {
         let uti = CGImageSourceGetType(source) ?? ("public.jpeg" as CFString)
 
         let md = mutableMetadata(from: source)
+        applyClears(meta.clearFields, to: md)
 
         // IPTC
         if let v = meta.title       { setIPTC(md, kCGImagePropertyIPTCObjectName,                   v as CFString) }
@@ -190,14 +153,6 @@ actor ExifService {
         if let v = meta.creator     { setXMPArray (md, ns: kCGImageMetadataNamespaceDublinCore,    prefix: "dc",  name: "creator",     values: [v]) }
         if let v = meta.copyright   { setXMPString(md, ns: kCGImageMetadataNamespaceDublinCore,    prefix: "dc",  name: "rights",      value: v) }
         if let v = meta.rating      { setXMPString(md, ns: kCGImageMetadataNamespaceXMPBasic,      prefix: "xmp", name: "Rating",      value: "\(v)") }
-
-        // GPS
-        if let lat = meta.gpsLat, let lon = meta.gpsLon {
-            setGPS(md, kCGImagePropertyGPSLatitude,    abs(lat) as CFNumber)
-            setGPS(md, kCGImagePropertyGPSLatitudeRef, (lat >= 0 ? "N" : "S") as CFString)
-            setGPS(md, kCGImagePropertyGPSLongitude,   abs(lon) as CFNumber)
-            setGPS(md, kCGImagePropertyGPSLongitudeRef,(lon >= 0 ? "E" : "W") as CFString)
-        }
 
         try losslessWrite(source: source, uti: uti, metadata: md, to: url)
     }
@@ -235,8 +190,20 @@ actor ExifService {
     private func setTIFF(_ md: CGMutableImageMetadata, _ key: CFString, _ val: CFTypeRef) {
         _ = CGImageMetadataSetValueMatchingImageProperty(md, kCGImagePropertyTIFFDictionary, key, val)
     }
-    private func setGPS(_ md: CGMutableImageMetadata, _ key: CFString, _ val: CFTypeRef) {
-        _ = CGImageMetadataSetValueMatchingImageProperty(md, kCGImagePropertyGPSDictionary, key, val)
+    /// Tags to delete for each field. ImageIO derives the IPTC and TIFF values from these.
+    private func applyClears(_ fields: Set<MetaWriteField>, to md: CGMutableImageMetadata) {
+        for field in fields {
+            switch field {
+            case .title:       removeTag(md, "dc:title")
+            case .description: removeTag(md, "dc:description")
+            case .keywords:    removeTag(md, "dc:subject")
+            case .city:        removeTag(md, "photoshop:City")
+            case .country:     removeTag(md, "photoshop:Country")
+            case .rating:      removeTag(md, "xmp:Rating")
+            case .creator:     removeTag(md, "dc:creator"); removeTag(md, "tiff:Artist")
+            case .copyright:   removeTag(md, "dc:rights");  removeTag(md, "tiff:Copyright")
+            }
+        }
     }
 
     private func setXMPString(_ md: CGMutableImageMetadata, ns: CFString, prefix: String, name: String, value: String) {
@@ -247,6 +214,13 @@ actor ExifService {
     private func setXMPArray(_ md: CGMutableImageMetadata, ns: CFString, prefix: String, name: String, values: [String]) {
         guard let tag = CGImageMetadataTagCreate(ns, prefix as CFString, name as CFString, .arrayUnordered, values as CFTypeRef) else { return }
         _ = CGImageMetadataSetTagWithPath(md, nil, "\(prefix):\(name)" as CFString, tag)
+    }
+
+    /// `losslessWrite` merges with the source metadata, so a tag that is merely absent is kept.
+    /// Only kCFNull deletes it, and kCFNull cannot replace an existing array tag directly.
+    private func removeTag(_ md: CGMutableImageMetadata, _ path: String) {
+        _ = CGImageMetadataRemoveTagWithPath(md, nil, path as CFString)
+        _ = CGImageMetadataSetValueWithPath(md, nil, path as CFString, kCFNull)
     }
 
     private func losslessWrite(source: CGImageSource, uti: CFString, metadata: CGMutableImageMetadata, to url: URL) throws {
@@ -261,7 +235,10 @@ actor ExifService {
         let opts: [CFString: Any] = [kCGImageDestinationMergeMetadata: true,
                                      kCGImageDestinationMetadata: metadata]
         guard CGImageDestinationCopyImageSource(dest, source, opts as CFDictionary, &cfErr) else {
-            throw ExifError.writeFailed(cfErr?.takeRetainedValue().localizedDescription ?? "Copy failed")
+            throw ExifError.writeFailed(cfErr?.takeRetainedValue().localizedDescription ?? String(localized: "Copy failed"))
+        }
+        if let restored = ExifBlock.restoringMakerNote(from: try Data(contentsOf: url), in: try Data(contentsOf: tmp)) {
+            try restored.write(to: tmp)
         }
         _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
     }
@@ -273,96 +250,21 @@ actor ExifService {
         return (clockwise ? cw : ccw)[current] ?? 1
     }
 
-    // MARK: - Process runner (used by readMetaBatch with exiftool fallback)
-
-    @discardableResult
-    private func runProcess(_ executable: String, args: [String]) async throws -> Data {
-        return try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(filePath: executable)
-            process.arguments = args
-
-            let pipe = Pipe()
-            let errPipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = errPipe
-
-            process.terminationHandler = { p in
-                if p.terminationStatus == 0 {
-                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                    continuation.resume(returning: data)
-                } else {
-                    let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
-                    let msg = String(data: errData, encoding: .utf8) ?? "unknown error"
-                    continuation.resume(throwing: ExifError.exiftoolFailed(msg))
-                }
-            }
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(throwing: error)
-            }
-        }
-    }
-
-    private func parseExiftoolDict(_ dict: [String: Any]) -> PhotoMeta {
-        var meta = PhotoMeta()
-        meta.title            = dict["Title"] as? String
-        meta.description      = dict["Description"] as? String
-        if let kws = dict["Keywords"] as? [String] {
-            meta.keywords = kws
-        } else if let kw = dict["Keywords"] as? String {
-            meta.keywords = [kw]
-        }
-        let city    = dict["City"] as? String
-        let country = dict["Country"] as? String
-        if let city, let country {
-            meta.location = "\(city), \(country)"
-        } else {
-            meta.location = city ?? country
-        }
-        meta.rating           = dict["Rating"] as? Int
-        meta.creator          = dict["Creator"] as? String
-        meta.copyright        = dict["Copyright"] as? String
-        meta.dateTimeOriginal = dict["DateTimeOriginal"] as? String
-        meta.make             = dict["Make"] as? String
-        meta.model            = dict["Model"] as? String
-        if let fl = dict["FocalLength"] as? Double {
-            meta.focalLength = String(format: "%.0fmm", fl)
-        }
-        if let ap = dict["Aperture"] as? Double {
-            meta.aperture = String(format: "f/%.1f", ap)
-        }
-        if let ss = dict["ShutterSpeed"] as? Double {
-            if ss >= 1 {
-                meta.shutterSpeed = String(format: "%.0fs", ss)
-            } else {
-                let denom = Int((1.0 / ss).rounded())
-                meta.shutterSpeed = "1/\(denom)s"
-            }
-        } else if let ss = dict["ShutterSpeed"] as? String {
-            meta.shutterSpeed = ss
-        }
-        meta.iso              = dict["ISO"] as? Int
-        if let lat = dict["GPSLatitude"] as? Double,
-           let lon = dict["GPSLongitude"] as? Double {
-            meta.gpsLat = lat
-            meta.gpsLon = lon
-        }
-        return meta
+    private func nonEmpty(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : value
     }
 }
 
 // MARK: - Errors
 
 enum ExifError: LocalizedError {
-    case exiftoolFailed(String)
     case writeFailed(String)
 
     var errorDescription: String? {
         switch self {
-        case .exiftoolFailed(let msg): return "exiftool error: \(msg)"
-        case .writeFailed(let msg):    return "Write error: \(msg)"
+        case .writeFailed(let msg):    return String(localized: "Write error: \(msg)")
         }
     }
 }

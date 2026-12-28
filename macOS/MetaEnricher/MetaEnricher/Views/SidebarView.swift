@@ -35,13 +35,13 @@ struct SidebarView: View {
                 Button {
                     appState.pickCameraRoot()
                 } label: {
-                    Image(systemName: "folder.badge.gearshape")
+                    Label("Choose Library Folder", systemImage: "folder.badge.gearshape")
                 }
                 .help(appState.cameraRoot.map { "Library: \($0.lastPathComponent)\nClick to change" } ?? "Choose library folder")
             }
         }
-        .onChange(of: appState.selectedSession) { _, newSession in
-            if let session = newSession {
+        .onChange(of: appState.selectedSession?.id) {
+            if let session = appState.selectedSession {
                 Task { await appState.selectSession(session) }
             }
         }
@@ -120,7 +120,7 @@ struct SessionRowView: View {
     @Environment(AppState.self) private var appState
 
     @State private var thumbURL: URL? = nil
-    @State private var enrichmentStatus: SessionEnrichmentStatus = .unknown
+    @State private var count: (enriched: Int, total: Int)?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -154,90 +154,62 @@ struct SessionRowView: View {
                         .lineLimit(1)
                 }
 
-                if session.editedCount > 0 || session.originalsCount > 0 {
-                    editedBar
-                        .padding(.top, 2)
-                }
+                progress
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
 
-            // Status + Counts
-            VStack(alignment: .trailing, spacing: 4) {
-                // Enrichment status (processing overrides static status)
-                if isProcessing {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.appAmber)
-                        .symbolEffect(.pulse, options: .repeating)
-                } else {
-                    Image(systemName: enrichmentStatus.icon)
-                        .font(.system(size: 11))
-                        .foregroundStyle(statusColor)
-                }
-
-                // Photo counts
-                HStack(spacing: 4) {
-                    Text("\(session.editedCount)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Color.appAmber.opacity(0.85), in: Capsule())
-
-                    if session.originalsCount > 0 {
-                        Text("\(session.originalsCount)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            if isProcessing {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.appAmber)
+                    .symbolEffect(.pulse, options: .repeating)
+                    .accessibilityLabel("Enriching…")
             }
         }
         .padding(.vertical, 5)
         .padding(.horizontal, 2)
-        .task(id: session.id) {
+        .accessibilityElement(children: .combine)
+        .task(id: RefreshID(session: session, revision: appState.metadataRevision)) {
             async let thumb = PhotoScanner.shared.firstPhotoURL(
                 in: session,
-                picksFolderName: appState.picksFolderName
+                picksFolderName: appState.effectivePicksFolderName
             )
-            async let status = PhotoScanner.shared.checkEnrichmentStatus(
+            async let status = PhotoScanner.shared.enrichmentCount(
                 for: session,
-                picksFolderName: appState.picksFolderName
+                picksFolderName: appState.effectivePicksFolderName
             )
             thumbURL = await thumb
-            enrichmentStatus = await status
+            let loaded = await status
+            if !Task.isCancelled { count = loaded }
         }
+    }
+
+    private struct RefreshID: Equatable {
+        let session: PhotoSession
+        let revision: Int
     }
 
     private var isProcessing: Bool {
-        appState.selectedSession?.id == session.id && !appState.enrichingIDs.isEmpty
+        appState.enrichingIDs.contains { $0.hasPrefix(session.id + "/") }
     }
 
-    private var statusColor: Color {
-        switch enrichmentStatus {
-        case .unknown:  .secondary.opacity(0.3)
-        case .pending:  .secondary.opacity(0.5)
-        case .partial:  Color.appAmber.opacity(0.7)
-        case .enriched: Color.appAmber
-        }
-    }
-
-    private var editedBar: some View {
-        let total = max(session.editedCount, session.originalsCount)
-        let fraction = total > 0 ? Double(session.editedCount) / Double(total) : 0
-
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(.fill.tertiary)
-                    .frame(height: 3)
-
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(fraction >= 1.0 ? Color.green : Color.appAmber)
-                    .frame(width: geo.size.width * fraction, height: 3)
-                    .animation(.easeInOut, value: fraction)
+    @ViewBuilder
+    private var progress: some View {
+        if session.editedCount == 0 {
+            if session.originalsCount > 0 {
+                Text("Originals only: \(session.originalsCount)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+        } else if let count, count.total > 0 {
+            Text("\(count.enriched) of \(count.total) enriched")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ProgressView(value: Double(count.enriched), total: Double(count.total))
+                .progressViewStyle(.linear)
+                .controlSize(.small)
+                .accessibilityHidden(true)
         }
-        .frame(height: 3)
     }
 }
