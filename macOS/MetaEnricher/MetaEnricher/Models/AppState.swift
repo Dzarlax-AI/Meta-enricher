@@ -84,7 +84,9 @@ final class AppState {
         }
     }
 
-    init() {
+    /// Tests pass false: they run in the app's own container and must not touch the user's library.
+    init(restoresLibrary: Bool = true) {
+        guard restoresLibrary else { return }
         cameraRoot = Self.restoreBookmark(key: "cameraRootBookmark")
         Task { await loadSessions() }
     }

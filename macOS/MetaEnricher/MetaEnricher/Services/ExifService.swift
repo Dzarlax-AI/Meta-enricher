@@ -237,7 +237,7 @@ actor ExifService {
         guard CGImageDestinationCopyImageSource(dest, source, opts as CFDictionary, &cfErr) else {
             throw ExifError.writeFailed(cfErr?.takeRetainedValue().localizedDescription ?? String(localized: "Copy failed"))
         }
-        if let restored = ExifBlock.restoringMakerNote(from: try Data(contentsOf: url), in: try Data(contentsOf: tmp)) {
+        if let restored = try ExifBlock.restoringMakerNote(from: try Data(contentsOf: url), in: try Data(contentsOf: tmp)) {
             try restored.write(to: tmp)
         }
         _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
@@ -261,9 +261,12 @@ actor ExifService {
 
 enum ExifError: LocalizedError {
     case writeFailed(String)
+    case cameraDataNotPreserved
 
     var errorDescription: String? {
         switch self {
+        case .cameraDataNotPreserved:
+            return String(localized: "Saving would erase the camera maker's data in this photo, so the file was not changed.")
         case .writeFailed(let msg):    return String(localized: "Write error: \(msg)")
         }
     }

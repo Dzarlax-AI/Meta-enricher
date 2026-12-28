@@ -3145,6 +3145,16 @@
           }
         }
       }
+    },
+    "Saving would erase the camera maker's data in this photo, so the file was not changed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При сохранении пропали бы служебные данные камеры, поэтому файл не изменён."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

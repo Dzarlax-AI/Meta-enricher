@@ -11,17 +11,20 @@ nonisolated enum ExifBlock {
     private static let header = Data("Exif\0\0".utf8)
 
     /// Returns `written` with the EXIF block of `original` restored, or nil if there is nothing to
-    /// restore (not a JPEG, no MakerNote, ImageIO kept it) or it cannot be done safely.
-    static func restoringMakerNote(from original: Data, in written: Data) -> Data? {
-        guard let oldRange = segmentRange(in: original), let newRange = segmentRange(in: written),
+    /// restore (not a JPEG, no MakerNote, ImageIO kept it). Throws if the MakerNote would be lost.
+    static func restoringMakerNote(from original: Data, in written: Data) throws -> Data? {
+        guard let oldRange = segmentRange(in: original),
               let old = TIFF(original.subdata(in: oldRange.lowerBound + 10..<oldRange.upperBound)),
-              let new = TIFF(written.subdata(in: newRange.lowerBound + 10..<newRange.upperBound)),
-              let note = makerNote(in: old), makerNote(in: new) != note,
-              let patched = patch(old, with: new)
+              let note = makerNote(in: old), makerNote(inJPEG: written) != note
         else { return nil }
 
+        guard let newRange = segmentRange(in: written),
+              let new = TIFF(written.subdata(in: newRange.lowerBound + 10..<newRange.upperBound)),
+              let patched = patchInPlace(old, with: new) ?? patch(old, with: new)
+        else { throw ExifError.cameraDataNotPreserved }
+
         let length = 2 + header.count + patched.count
-        guard length <= Int(UInt16.max) else { return nil }
+        guard length <= Int(UInt16.max) else { throw ExifError.cameraDataNotPreserved }
 
         var result = written.subdata(in: 0..<newRange.lowerBound)
         result.append(contentsOf: [0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 0xFF)])
@@ -69,6 +72,7 @@ nonisolated enum ExifBlock {
     private struct TIFF {
         let data: Data
         let littleEndian: Bool
+        let ifdOffset: Int
         let entries: [Entry]
         let nextIFD: Data
 
@@ -80,7 +84,8 @@ nonisolated enum ExifBlock {
             case (0x4D, 0x4D): littleEndian = false
             default: return nil
             }
-            guard let ifd = Self.readIFD(data, at: Self.int(data, 4, 4, littleEndian), littleEndian) else { return nil }
+            ifdOffset = Self.int(data, 4, 4, littleEndian)
+            guard let ifd = Self.readIFD(data, at: ifdOffset, littleEndian) else { return nil }
             entries = ifd.entries
             nextIFD = ifd.next
         }
@@ -131,9 +136,50 @@ nonisolated enum ExifBlock {
         return tiff.value(of: note)
     }
 
+    /// Overwrites the edited tags where they are, or returns nil if one was added, removed or resized.
+    private static func patchInPlace(_ old: TIFF, with new: TIFF) -> Data? {
+        var output = old.data
+        for tag in editedTags {
+            let target = old.entries.first { $0.tag == tag }, source = new.entries.first { $0.tag == tag }
+            guard let target, let source else {
+                if target == nil, source == nil { continue }
+                return nil
+            }
+            guard target.type == source.type, target.count == source.count else { return nil }
+            switch (source.type, source.count) {
+            case (3, 1):  // SHORT
+                output.replaceSubrange(target.offset..<target.offset + 2, with: old.bytes(new.int(source.offset, 2), 2))
+            case (2, _), (129, _):  // ASCII, UTF-8
+                let start = target.count <= 4 ? target.offset : old.int(target.offset, 4)
+                guard let value = new.value(of: source), old.value(of: target) != nil else { return nil }
+                output.replaceSubrange(start..<start + value.count, with: value)
+            default:
+                return nil
+            }
+        }
+        return output
+    }
+
+    /// `tiff` without what an earlier `patch` appended: IFD0 at the very end, and the edited
+    /// strings right before it. Without this, the block would grow with every write.
+    private static func withoutAppendedIFD(_ tiff: TIFF) -> Data {
+        guard tiff.ifdOffset + 2 + tiff.entries.count * 12 + 4 == tiff.data.count else { return tiff.data }
+        var end = tiff.ifdOffset
+        let strings = tiff.entries
+            .filter { editedTags.contains($0.tag) && ($0.type == 2 || $0.type == 129) && $0.count > 4 }
+            .map { (start: tiff.int($0.offset, 4), count: $0.count) }
+            .sorted { $0.start > $1.start }
+        for string in strings {
+            let gap = end - (string.start + string.count)
+            guard gap == 0 || (gap == 1 && tiff.data[end - 1] == 0), string.start >= 8 else { break }
+            end = string.start
+        }
+        return tiff.data.subdata(in: 0..<end)
+    }
+
     /// Appends a new IFD0 to the end of `old`, taking the edited tags from `new`.
     private static func patch(_ old: TIFF, with new: TIFF) -> Data? {
-        var output = old.data
+        var output = withoutAppendedIFD(old)
         func pad() { if output.count % 2 != 0 { output.append(0) } }
 
         var entries = old.entries.filter { !editedTags.contains($0.tag) }.map { (tag: $0.tag, raw: $0.raw) }

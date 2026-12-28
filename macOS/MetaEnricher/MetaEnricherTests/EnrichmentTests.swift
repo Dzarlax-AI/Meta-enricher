@@ -27,6 +27,55 @@ struct EnrichmentTests {
         GCa8PJ8TmWHw3uVdWtNP8Agn12ZUsBVrp1aeiet3/wD//Z
         """, options: .ignoreUnknownCharacters)!
 
+    /// `sonyJPEG` with its EXIF block padded to `size` bytes of TIFF data (65,527 is the limit).
+    private static func paddedJPEG(tiffSize size: Int) throws -> Data {
+        let start = try #require(sonyJPEG.range(of: Data("Exif\0\0".utf8))).lowerBound - 4
+        let end = start + 2 + Int(sonyJPEG[start + 2]) << 8 + Int(sonyJPEG[start + 3])
+        let length = 8 + size
+        var data = sonyJPEG.subdata(in: 0..<start)
+        data.append(contentsOf: [0xFF, 0xE1, UInt8(length >> 8), UInt8(length & 0xFF)])
+        data.append(sonyJPEG.subdata(in: start + 4..<end))
+        data.append(Data(count: size - (end - start - 10)))
+        data.append(sonyJPEG.subdata(in: end..<sonyJPEG.count))
+        return data
+    }
+
+    @Test func repeatedWritesDoNotFillTheExifBlock() async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "large.jpg")
+        try Self.paddedJPEG(tiffSize: 65_300).write(to: url)
+        let note = try #require(ExifBlock.makerNote(inJPEG: Self.sonyJPEG))
+
+        for index in 1...12 {
+            try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(
+                title: "Title \(index)", creator: String(repeating: "a", count: index + 4), copyright: "© \(index)"
+            ))
+            try await ExifService.shared.rotateOrientation(url: url, clockwise: true)
+            #expect(ExifBlock.makerNote(inJPEG: try Data(contentsOf: url)) == note)
+        }
+        let meta = await ExifService.shared.readMeta(from: url)
+        #expect(meta.creator == String(repeating: "a", count: 16))
+        #expect(meta.copyright == "© 12")
+    }
+
+    @Test func writeThatWouldLoseTheMakerNoteIsRejected() async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "full.jpg")
+        let original = try Self.paddedJPEG(tiffSize: 65_526)
+        try original.write(to: url)
+
+        await #expect(throws: ExifError.self) {
+            try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(creator: "Someone"))
+        }
+        #expect(try Data(contentsOf: url) == original)
+
+        // The title is not part of this block, so it can still be saved
+        try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(title: "Title"))
+        let data = try Data(contentsOf: url)
+        #expect(ExifBlock.makerNote(inJPEG: data) == ExifBlock.makerNote(inJPEG: original))
+        #expect(await ExifService.shared.readMeta(from: url).title == "Title")
+    }
+
     @Test func makerNoteSurvivesWritingClearingAndRotation() async throws {
         let dir = try TemporaryDirectory()
         let url = dir.url.appending(path: "sony.jpg")
@@ -65,7 +114,7 @@ struct EnrichmentTests {
     @Test func exifBlockIgnoresDamagedFiles() {
         for length in stride(from: 0, to: 700, by: 1) {
             let truncated = Self.sonyJPEG.prefix(length)
-            _ = ExifBlock.restoringMakerNote(from: Data(truncated), in: Self.sonyJPEG)
+            _ = try? ExifBlock.restoringMakerNote(from: Data(truncated), in: Self.sonyJPEG)
         }
     }
 
@@ -106,7 +155,7 @@ struct EnrichmentTests {
             try Self.sonyJPEG.write(to: url)
             return Photo(id: url.path, url: url, meta: PhotoMeta())
         }
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         state.ollamaURL = "http://127.0.0.1:1"
         state.startBulkEnrichment(photos, fields: [.title], overwrite: true)
         await state.bulkEnrichmentTask?.value
@@ -139,7 +188,7 @@ struct EnrichmentTests {
             for id in [slow.id, fast.id] { UserDefaults.standard.removeObject(forKey: "sessionNotes_\(id)") }
         }
 
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         state.librarySchema = .metaEnricher
         let first = Task { await state.selectSession(slow) }
         await Task.yield()
@@ -162,7 +211,7 @@ struct EnrichmentTests {
         defer {
             for id in [originalsOnly.id, both.id] { UserDefaults.standard.removeObject(forKey: "sessionNotes_\(id)") }
         }
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         await state.selectSession(originalsOnly)
         #expect(state.viewMode == .originals)
         await state.setViewMode(.edited)
@@ -180,7 +229,7 @@ struct EnrichmentTests {
     @Test func editsSurviveSwitchingPhotosAndAreWrittenOnSave() async throws {
         let dir = try TemporaryDirectory()
         let photos = try await makePhotos(2, in: dir)
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         state.photos = photos
         state.select(photos[0])
 
@@ -202,7 +251,7 @@ struct EnrichmentTests {
     @Test func fileChangesReachTheFormButDoNotReplaceEdits() async throws {
         let dir = try TemporaryDirectory()
         let photo = try await makePhotos(1, in: dir)[0]
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         state.photos = [photo]
         var form = state.form(for: photo)
         form.title = "Mine"
@@ -241,7 +290,7 @@ struct EnrichmentTests {
     @Test func selectionAndShownPhotoStayInStep() async throws {
         let dir = try TemporaryDirectory()
         let photos = try await makePhotos(4, in: dir)
-        let state = AppState()
+        let state = AppState(restoresLibrary: false)
         state.photos = photos
 
         state.select(photos[1])
