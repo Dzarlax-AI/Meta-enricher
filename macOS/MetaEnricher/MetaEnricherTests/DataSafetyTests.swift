@@ -16,6 +16,20 @@ struct DataSafetyTests {
         creator: "Bob", copyright: "© Bob"
     )
 
+    @Test func writeReturnsWhatIsInTheFile() async throws {
+        let dir = try TempDir()
+        let url = try makeJPEG(in: dir.url)
+        var returned = try await ExifService.shared.writeMeta(to: url, meta: full)
+        #expect(await ExifService.shared.readMeta(from: url) == returned)
+        #expect(returned.title == full.title)
+
+        returned = try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(clearFields: [.title]))
+        #expect(await ExifService.shared.readMeta(from: url) == returned)
+        #expect(returned.title == nil)
+        // No temporary file stays behind
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.url.path) == [url.lastPathComponent])
+    }
+
     @Test func metadataRoundTrips() async throws {
         let dir = try TempDir()
         let url = try makeJPEG(in: dir.url)

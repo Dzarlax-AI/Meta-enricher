@@ -110,9 +110,8 @@ extension AppState {
         let form = form(for: base)
         guard let write = form.changes(from: base.meta) else { return discardDraft(photo.id) }
 
-        try await ExifService.shared.writeMeta(to: base.url, meta: write)
-        await ThumbnailService.shared.invalidate(url: base.url)
-        let saved = await ExifService.shared.readMeta(from: base.url)
+        // The pixels stay the same, so cached previews remain valid
+        let saved = try await ExifService.shared.writeMeta(to: base.url, meta: write)
 
         // Anything typed while the file was being written stays a draft
         if self.form(for: base) == form { discardDraft(photo.id) }

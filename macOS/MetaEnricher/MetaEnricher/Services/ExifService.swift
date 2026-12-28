@@ -40,8 +40,12 @@ actor ExifService {
     // MARK: - Reading via ImageIO
 
     func readMeta(from url: URL) async -> PhotoMeta {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return PhotoMeta() }
+        return readMeta(from: source)
+    }
+
+    private func readMeta(from source: CGImageSource) -> PhotoMeta {
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         else { return PhotoMeta() }
 
         var meta = PhotoMeta()
@@ -123,10 +127,10 @@ actor ExifService {
 
     // MARK: - Writing via CGImageDestination (lossless: pixels are not re-encoded)
 
-    func writeMeta(to url: URL, meta: MetaWrite) async throws {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            throw ExifError.writeFailed("Cannot open image: \(url.lastPathComponent)")
-        }
+    /// Returns the metadata as it is in the new file, so callers don't have to read it again.
+    @discardableResult
+    func writeMeta(to url: URL, meta: MetaWrite) async throws -> PhotoMeta {
+        let (original, source) = try open(url)
         let uti = CGImageSourceGetType(source) ?? ("public.jpeg" as CFString)
 
         let md = mutableMetadata(from: source)
@@ -154,14 +158,14 @@ actor ExifService {
         if let v = meta.copyright   { setXMPString(md, ns: kCGImageMetadataNamespaceDublinCore,    prefix: "dc",  name: "rights",      value: v) }
         if let v = meta.rating      { setXMPString(md, ns: kCGImageMetadataNamespaceXMPBasic,      prefix: "xmp", name: "Rating",      value: "\(v)") }
 
-        try losslessWrite(source: source, uti: uti, metadata: md, to: url)
+        let written = try losslessWrite(original, source: source, uti: uti, metadata: md, to: url)
+        guard let result = CGImageSourceCreateWithData(written as CFData, nil) else { return PhotoMeta() }
+        return readMeta(from: result)
     }
 
     /// Update EXIF orientation flag only — pixels stay untouched.
     func rotateOrientation(url: URL, clockwise: Bool) throws {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            throw ExifError.writeFailed("Cannot open image: \(url.lastPathComponent)")
-        }
+        let (original, source) = try open(url)
         let uti = CGImageSourceGetType(source) ?? ("public.jpeg" as CFString)
         let md  = mutableMetadata(from: source)
 
@@ -171,10 +175,18 @@ actor ExifService {
 
         setTIFF(md, kCGImagePropertyTIFFOrientation, next as CFNumber)
 
-        try losslessWrite(source: source, uti: uti, metadata: md, to: url)
+        _ = try losslessWrite(original, source: source, uti: uti, metadata: md, to: url)
     }
 
     // MARK: - Helpers
+
+    private func open(_ url: URL) throws -> (data: Data, source: CGImageSource) {
+        let data = try Data(contentsOf: url)
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            throw ExifError.writeFailed("Cannot open image: \(url.lastPathComponent)")
+        }
+        return (data, source)
+    }
 
     // MARK: - CGImageMetadata helpers
 
@@ -223,12 +235,13 @@ actor ExifService {
         _ = CGImageMetadataSetValueWithPath(md, nil, path as CFString, kCFNull)
     }
 
-    private func losslessWrite(source: CGImageSource, uti: CFString, metadata: CGMutableImageMetadata, to url: URL) throws {
-        let tmp = url.deletingLastPathComponent()
-                     .appendingPathComponent(".\(url.lastPathComponent).me-tmp")
-        defer { try? FileManager.default.removeItem(at: tmp) }
-
-        guard let dest = CGImageDestinationCreateWithURL(tmp as CFURL, uti, 1, nil) else {
+    /// Builds the new file in memory, so the photo crosses a network or cloud folder only once
+    /// each way. Returns the bytes written.
+    private func losslessWrite(
+        _ original: Data, source: CGImageSource, uti: CFString, metadata: CGMutableImageMetadata, to url: URL
+    ) throws -> Data {
+        let output = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(output, uti, 1, nil) else {
             throw ExifError.writeFailed("Cannot create destination for \(url.lastPathComponent)")
         }
         var cfErr: Unmanaged<CFError>?
@@ -237,10 +250,15 @@ actor ExifService {
         guard CGImageDestinationCopyImageSource(dest, source, opts as CFDictionary, &cfErr) else {
             throw ExifError.writeFailed(cfErr?.takeRetainedValue().localizedDescription ?? String(localized: "Copy failed"))
         }
-        if let restored = try ExifBlock.restoringMakerNote(from: try Data(contentsOf: url), in: try Data(contentsOf: tmp)) {
-            try restored.write(to: tmp)
-        }
+        let copied = output as Data
+        let result = try ExifBlock.restoringMakerNote(from: original, in: copied) ?? copied
+
+        let tmp = url.deletingLastPathComponent()
+                     .appendingPathComponent(".\(url.lastPathComponent).me-tmp")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try result.write(to: tmp)
         _ = try FileManager.default.replaceItemAt(url, withItemAt: tmp)
+        return result
     }
 
     /// EXIF orientation CW/CCW lookup (values 1–8, mirrored variants preserved).

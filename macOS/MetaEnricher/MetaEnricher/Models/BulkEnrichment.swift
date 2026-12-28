@@ -58,11 +58,9 @@ extension AppState {
                 let merge = EnrichmentMerge(
                     snapshot: photo.meta, current: current, ai: suggestion, fields: fields, overwrite: overwrite
                 )
-                if merge.hasChanges {
-                    try await ExifService.shared.writeMeta(to: photo.url, meta: merge.write)
-                }
-
-                let saved = await ExifService.shared.readMeta(from: photo.url)
+                let saved = merge.hasChanges
+                    ? try await ExifService.shared.writeMeta(to: photo.url, meta: merge.write)
+                    : current
                 updatePhoto(Photo(id: photo.id, url: photo.url, meta: saved))
                 bulkEnrichment?.processed += 1
             } catch {
