@@ -24,7 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     alert.informativeText = failures.prefix(5).joined(separator: "\n")
                     alert.runModal()
                 }
-                sender.reply(toApplicationShouldTerminate: failures.isEmpty)
+                let isEverythingSaved = appState.unsavedIDs.isEmpty
+                sender.reply(toApplicationShouldTerminate: failures.isEmpty && isEverythingSaved)
+                // Something was edited while the files were being written, so ask again
+                if failures.isEmpty && !isEverythingSaved { sender.terminate(nil) }
             }
             return .terminateLater
         case .alertThirdButtonReturn:

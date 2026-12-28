@@ -40,6 +40,16 @@ struct EnrichmentTests {
         return data
     }
 
+    @Test func makerNoteIsFoundAfterPaddingBytes() async throws {
+        let dir = try TemporaryDirectory()
+        let url = dir.url.appending(path: "photo.jpg")
+        let note = try #require(ExifBlock.makerNote(inJPEG: Self.sonyJPEG))
+        let padded = Self.sonyJPEG.prefix(2) + [0xFF, 0xFF] + Self.sonyJPEG.dropFirst(2)
+        try Data(padded).write(to: url)
+        try await ExifService.shared.writeMeta(to: url, meta: MetaWrite(title: "A"))
+        #expect(ExifBlock.makerNote(inJPEG: try Data(contentsOf: url)) == note)
+    }
+
     @Test func repeatedWritesDoNotFillTheExifBlock() async throws {
         let dir = try TemporaryDirectory()
         let url = dir.url.appending(path: "large.jpg")
@@ -231,12 +241,19 @@ struct EnrichmentTests {
         #expect(APIKeyStore.key(for: first) == "")
     }
 
+    @Test func onlySchemeAndHostOfAServerIgnoreCase() {
+        func id(_ url: String) -> String { OllamaServer(url: url).identifier }
+        #expect(id("HTTPS://Example.test/TeamA/") == id("https://example.test/TeamA"))
+        #expect(id("https://example.test/TeamA") != id("https://example.test/teama"))
+    }
+
     @Test func photosAreNotSentToAServerWithoutPermission() throws {
         let host = "\(UUID().uuidString.lowercased()).test"
         let approved = UserDefaults.standard.object(forKey: "approvedPhotoHosts")
+        let savedURL = UserDefaults.standard.object(forKey: "ollamaURL")
         defer {
             UserDefaults.standard.set(approved, forKey: "approvedPhotoHosts")
-            UserDefaults.standard.removeObject(forKey: "ollamaURL")
+            UserDefaults.standard.set(savedURL, forKey: "ollamaURL")
         }
         let state = AppState(restoresLibrary: false)
         state.aiProvider = .ollama
@@ -298,8 +315,9 @@ struct EnrichmentTests {
         }
         let state = AppState(restoresLibrary: false)
         state.aiProvider = .ollama
+        let savedURL = UserDefaults.standard.object(forKey: "ollamaURL")
+        defer { UserDefaults.standard.set(savedURL, forKey: "ollamaURL") }
         try state.useServer(OllamaServer(url: "http://127.0.0.1:1"))
-        defer { UserDefaults.standard.removeObject(forKey: "ollamaURL") }
         state.startBulkEnrichment(photos, fields: [.title], overwrite: true)
         await state.bulkEnrichmentTask?.value
 
@@ -453,16 +471,109 @@ struct EnrichmentTests {
     @Test func enrichmentCountFollowsTheFiles() async throws {
         let dir = try TemporaryDirectory()
         let photos = try await makePhotos(3, in: dir)
-        let session = PhotoSession(id: dir.url.path, folderURL: dir.url, dateString: "x", label: nil,
+        let session = PhotoSession(id: dir.url.path, folderURL: dir.url.deletingLastPathComponent(), dateString: "x", label: nil,
                                    editedCount: 3, originalsCount: 0, enrichedCount: 0)
-        var count = await PhotoScanner.shared.enrichmentCount(for: session, picksFolderName: "")
+        var count = await PhotoScanner.shared.enrichmentCount(for: session, picksFolderName: dir.url.lastPathComponent)
         #expect(count.enriched == 0 && count.total == 3)
         try await ExifService.shared.writeMeta(to: photos[0].url, meta: MetaWrite(title: "T", description: "D"))
-        count = await PhotoScanner.shared.enrichmentCount(for: session, picksFolderName: "")
+        count = await PhotoScanner.shared.enrichmentCount(for: session, picksFolderName: dir.url.lastPathComponent)
         #expect(count.enriched == 1)
     }
 
+    @Test(arguments: ["", "Newest"])
+    func editsMadeDuringASaveStayUnsaved(typed: String) async throws {
+        let dir = try TemporaryDirectory()
+        let photo = try await makePhotos(1, in: dir)[0]
+        let original = photo.meta.title ?? ""
+        let state = AppState(restoresLibrary: false)
+        state.photos = [photo]
+        var form = state.form(for: photo)
+        form.title = "New"
+        state.setForm(form, for: photo)
+
+        let save = Task { try await state.save(photo) }
+        while state.savingIDs.isEmpty { await Task.yield() }
+        form.title = typed.isEmpty ? original : typed  // empty: back to what the file had before
+        state.setForm(form, for: photo)
+        try await save.value
+
+        let saved = try #require(state.photos.first)
+        #expect(saved.meta.title == "New")
+        #expect(state.form(for: saved).title == form.title)
+        #expect(state.unsavedIDs == [photo.id])
+    }
+
+    @Test func suggestionKeepsWhatWasSavedWhileTheModelWorked() async throws {
+        let dir = try TemporaryDirectory()
+        let photo = try await makePhotos(1, in: dir)[0]
+        let state = AppState(restoresLibrary: false)
+        state.photos = [photo]
+        var form = state.form(for: photo)
+        form.title = "New"
+        state.setForm(form, for: photo)
+        try await state.save(photo)
+
+        state.applySuggestion(PhotoMeta(title: "AI", description: "Sea"), fields: [.description], to: photo)
+        let current = try #require(state.photos.first)
+        #expect(state.form(for: current).title == "New")
+        #expect(state.form(for: current).description == "Sea")
+    }
+
+    // MARK: - Library without a picks folder
+
+    @Test func ratedPhotosArePicksWhenThereIsNoPicksFolder() async throws {
+        let dir = try TemporaryDirectory()
+        let fm = FileManager.default
+        for path in ["2026/Rated/JPEG", "2026/Plain", "2026/   "] {
+            let folder = dir.url.appending(path: path)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            for name in ["a.jpg", "b.jpg"] { try Self.sonyJPEG.write(to: folder.appending(path: name)) }
+        }
+        try await ExifService.shared.writeMeta(
+            to: dir.url.appending(path: "2026/Rated/JPEG/a.jpg"), meta: MetaWrite(title: "A", description: "B", rating: 3)
+        )
+        let sessions = await PhotoScanner.shared.findSessions(in: dir.url, schema: .custom, picksFolderName: "")
+        #expect(sessions.count == 3)
+        #expect(sessions.allSatisfy { $0.originalsCount == 2 })
+
+        let state = AppState(restoresLibrary: false)
+        state.librarySchema = .custom
+        state.picksFolderName = ""
+        let rated = try #require(sessions.first { $0.displayName == "Rated" })
+        let plain = try #require(sessions.first { $0.displayName == "Plain" })
+        await state.selectSession(plain)
+        #expect(state.viewMode == .originals)
+        #expect(state.photos.count == 2)
+        await state.selectSession(rated)
+        #expect(state.viewMode == .edited)
+        #expect(state.photos.map(\.url.lastPathComponent) == ["a.jpg"])
+        await state.selectSession(plain)
+        await state.setViewMode(.edited)
+        #expect(state.photos.isEmpty)
+        #expect(await PhotoScanner.shared.enrichmentCount(for: rated, picksFolderName: "") == (1, 1))
+        #expect(await PhotoScanner.shared.enrichmentCount(for: plain, picksFolderName: "") == (0, 0))
+    }
+
     // MARK: - Import
+
+    @Test func importingAgainFindsACopyBehindAGapInTheNumbers() async throws {
+        let dir = try TemporaryDirectory()
+        let library = dir.url.appending(path: "library"), fm = FileManager.default
+        try fm.createDirectory(at: library, withIntermediateDirectories: true)
+        for (card, content) in [("1", "first"), ("2", "second")] {
+            let dcim = dir.url.appending(path: "\(card)/DCIM")
+            try fm.createDirectory(at: dcim, withIntermediateDirectories: true)
+            try Data(content.utf8).write(to: dcim.appending(path: "DSC.ARW"))
+            await ImportService.shared.importFiles(from: dcim, to: library, schema: .flat) { _ in }
+        }
+        #expect(try fm.contentsOfDirectory(atPath: library.path).sorted() == ["DSC.ARW", "DSC_2.ARW"])
+
+        try fm.removeItem(at: library.appending(path: "DSC.ARW"))
+        await ImportService.shared.importFiles(from: dir.url.appending(path: "2/DCIM"), to: library, schema: .flat) { _ in }
+        #expect(try fm.contentsOfDirectory(atPath: library.path) == ["DSC_2.ARW"])
+        await ImportService.shared.importFiles(from: dir.url.appending(path: "1/DCIM"), to: library, schema: .flat) { _ in }
+        #expect(try fm.contentsOfDirectory(atPath: library.path).sorted() == ["DSC.ARW", "DSC_2.ARW"])
+    }
 
     @Test func importingAgainAfterEnrichingAndRotatingAddsNoCopies() async throws {
         let dir = try TemporaryDirectory()

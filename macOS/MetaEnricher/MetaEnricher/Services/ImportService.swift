@@ -199,6 +199,7 @@ actor ImportService {
         }
 
         var progress = ImportProgress(total: allFiles.count, copied: 0, currentFile: "", done: false)
+        var folders: [URL: NumberedCopies] = [:]
         onProgress(progress)
 
         for fileURL in allFiles {
@@ -263,8 +264,11 @@ actor ImportService {
 
             do {
                 // nil means an identical copy is already in the library
-                if let destFile = try availableDestination(for: fileURL, in: targetDir, fm: fm) {
+                if folders[targetDir] == nil { folders[targetDir] = NumberedCopies(in: targetDir, fm: fm) }
+                let copies = folders[targetDir]?.urls(of: fileURL) ?? []
+                if let destFile = try availableDestination(for: fileURL, in: targetDir, copies: copies, fm: fm) {
                     try copyAtomically(from: fileURL, to: destFile, fm: fm)
+                    folders[targetDir]?.add(destFile)
                 }
                 progress.copied += 1
             } catch {
@@ -341,16 +345,40 @@ actor ImportService {
         return "0000-00-00"
     }
 
+    /// The files of a folder by name, with "A.JPG", "A_2.JPG", "A_3.JPG"… grouped together.
+    /// Listing the folder for every imported file would be slow.
+    private struct NumberedCopies {
+        private var urls: [String: [URL]] = [:]
+
+        init(in directory: URL, fm: FileManager) {
+            let files = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            files.forEach { add($0) }
+        }
+
+        func urls(of source: URL) -> [URL] { urls[source.lastPathComponent.lowercased()] ?? [] }
+
+        mutating func add(_ url: URL) {
+            let name = url.lastPathComponent.lowercased()
+            urls[name, default: []].append(url)
+            if let number = name.range(of: #"_([2-9]|[1-9]\d+)(?=\.[^.]*$)"#, options: .regularExpression) {
+                urls[name.replacingCharacters(in: number, with: ""), default: []].append(url)
+            }
+        }
+    }
+
     /// Cameras reuse file names across DCIM subfolders, so a taken name does not mean the photo
     /// was already imported. Returns a free URL (adding "_2", "_3"… if needed), or nil if the
     /// folder already holds a copy of this file.
-    private func availableDestination(for source: URL, in directory: URL, fm: FileManager) throws -> URL? {
+    private func availableDestination(for source: URL, in directory: URL, copies: [URL], fm: FileManager) throws -> URL? {
+        // Look at all of them first: a deleted photo leaves a gap in the numbering
+        for copy in copies where fm.fileExists(atPath: copy.path) {
+            if try isSameFile(source, copy) || isSameJPEGImage(source, copy) { return nil }
+        }
         let base = source.deletingPathExtension().lastPathComponent
         let ext = source.pathExtension
         var candidate = directory.appending(path: source.lastPathComponent)
         var suffix = 2
         while fm.fileExists(atPath: candidate.path) {
-            if try isSameFile(source, candidate) || isSameJPEGImage(source, candidate) { return nil }
             candidate = directory.appending(path: "\(base)_\(suffix).\(ext)")
             suffix += 1
         }

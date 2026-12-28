@@ -196,13 +196,7 @@ struct SessionRowView: View {
 
     @ViewBuilder
     private var progress: some View {
-        if session.editedCount == 0 {
-            if session.originalsCount > 0 {
-                Text("Originals only: \(session.originalsCount)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        } else if let count, count.total > 0 {
+        if let count, count.total > 0 {
             Text("\(count.enriched) of \(count.total) enriched")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -210,6 +204,10 @@ struct SessionRowView: View {
                 .progressViewStyle(.linear)
                 .controlSize(.small)
                 .accessibilityHidden(true)
+        } else if session.editedCount == 0, session.originalsCount > 0 {
+            Text("Originals only: \(session.originalsCount)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

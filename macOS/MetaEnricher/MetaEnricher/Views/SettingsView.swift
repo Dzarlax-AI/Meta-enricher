@@ -8,7 +8,6 @@ struct SettingsView: View {
     @State private var aiProvider       = AIProvider.ollama
     @State private var ollamaURL        = ""
     @State private var apiKey           = ""
-    @State private var storedKey        = ""
     @State private var ollamaModel      = ""
     @State private var saveError: String?
     @State private var defaultCreator   = ""
@@ -141,11 +140,15 @@ struct SettingsView: View {
             refresh()
         }
         .onChange(of: appState.ollamaModel) { _, model in ollamaModel = model }
-        .onChange(of: ollamaURL) {
+        .onChange(of: ollamaURL) { old, new in
             // A key belongs to one server and must not follow the address to another
-            guard apiKey == storedKey else { return }
-            storedKey = APIKeyStore.key(for: ollamaURL)
-            apiKey = storedKey
+            guard OllamaServer(url: old).identifier != OllamaServer(url: new).identifier else { return }
+            apiKey = APIKeyStore.key(for: new)
+        }
+        .onDisappear {
+            // Another address was tested but not saved
+            guard let checked = appState.ollama.server, checked != appState.ollamaServer else { return }
+            Task { await appState.ollama.refresh(appState.ollamaServer) }
         }
         .alert("Save Error", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } }), presenting: saveError) { _ in
             Button("OK", role: .cancel) {}
@@ -254,11 +257,8 @@ struct SettingsView: View {
                         installed: ollama.isInstalled(model.name),
                         isSelected: ollamaModel == model.name,
                         pull: ollama.pulls[model.name],
-                        onPull: { Task { await appState.downloadModel(model.name, server: server) } },
-                        onSelect: {
-                            ollamaModel = model.name
-                            appState.useModel(model.name)
-                        }
+                        onPull: { download(model.name) },
+                        onSelect: { ollamaModel = model.name }
                     )
                 }
             }
@@ -272,7 +272,6 @@ struct SettingsView: View {
         aiProvider       = appState.aiProvider
         ollamaURL        = appState.ollamaServer.url
         apiKey           = appState.ollamaServer.apiKey
-        storedKey        = apiKey
         ollamaModel      = appState.ollamaModel
         defaultCreator   = appState.defaultCreator
         defaultCopyright = appState.defaultCopyright
@@ -330,6 +329,14 @@ struct SettingsView: View {
             return server.apiKey.isEmpty ? "This server needs an API key" : "The API key wasn't accepted"
         }
         return nil
+    }
+
+    private func download(_ model: String) {
+        let target = server
+        Task {
+            await appState.downloadModel(model, server: target)
+            if target == server, ollama.shouldSwitch(from: ollamaModel, to: model, on: target) { ollamaModel = model }
+        }
     }
 
     private func refresh() {

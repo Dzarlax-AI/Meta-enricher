@@ -130,6 +130,7 @@ actor ExifService {
     /// Returns the metadata as it is in the new file, so callers don't have to read it again.
     @discardableResult
     func writeMeta(to url: URL, meta: MetaWrite) async throws -> PhotoMeta {
+        try Task.checkCancellation()  // it may have waited for other files
         let (original, source) = try open(url)
         let uti = CGImageSourceGetType(source) ?? ("public.jpeg" as CFString)
 

@@ -386,6 +386,7 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding() {
+        appState.useProvider(appState.aiProvider)  // the default may be another one after setup
         appState.hasCompletedOnboarding = true
         UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
         UserDefaults.standard.set(appState.ollamaModel, forKey: "ollamaModel")

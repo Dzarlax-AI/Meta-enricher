@@ -54,6 +54,7 @@ nonisolated enum ExifBlock {
         guard data.count > 4, data[0] == 0xFF, data[1] == 0xD8 else { return nil }
         var offset = 2
         while offset + 4 <= data.count, data[offset] == 0xFF, data[offset + 1] != 0xDA {
+            if data[offset + 1] == 0xFF { offset += 1; continue }  // padding
             let end = offset + 2 + Int(data[offset + 2]) << 8 + Int(data[offset + 3])
             guard end <= data.count, end >= offset + 4 else { return nil }
             if data[offset + 1] == 0xE1, end >= offset + 10,

@@ -414,12 +414,7 @@ struct DetailView: View {
             )
             guard !Task.isCancelled else { return }
 
-            var updated = self.form
-            if enrichFields.contains(.title)       { updated.title       = suggestion.title       ?? updated.title }
-            if enrichFields.contains(.description) { updated.description = suggestion.description ?? updated.description }
-            if enrichFields.contains(.keywords), !suggestion.keywords.isEmpty { updated.keywords = suggestion.keywords }
-            if enrichFields.contains(.location)    { updated.location    = suggestion.location    ?? updated.location }
-            appState.setForm(updated, for: photo)
+            appState.applySuggestion(suggestion, fields: enrichFields, to: photo)
         } catch {
             guard !Task.isCancelled else { return }
             enrichError = error

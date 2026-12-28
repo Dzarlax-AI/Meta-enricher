@@ -17,6 +17,15 @@ nonisolated struct OllamaServer: Equatable, Sendable {
         self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The same server written differently gives the same identifier. Only the scheme and host
+    /// ignore case; a proxy may tell paths apart by it.
+    var identifier: String {
+        guard var parts = URLComponents(string: url) else { return url }
+        parts.scheme = parts.scheme?.lowercased()
+        parts.host = parts.host?.lowercased()
+        return parts.string ?? url
+    }
+
     var host: String? { URL(string: url)?.host()?.lowercased() }
     var isCloud: Bool { host == "ollama.com" || host == "www.ollama.com" }
 
@@ -89,7 +98,7 @@ nonisolated enum APIKeyStore {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: "MetaEnricher Ollama API key",
-            kSecAttrAccount: OllamaServer(url: url).url.lowercased()
+            kSecAttrAccount: OllamaServer(url: url).identifier
         ]
     }
 }

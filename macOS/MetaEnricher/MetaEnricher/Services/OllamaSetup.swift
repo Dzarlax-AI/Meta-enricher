@@ -15,14 +15,15 @@ final class OllamaSetup {
     private(set) var status = Status.unknown
     private(set) var models: [String] = []
     private(set) var visionModels: [String] = []
-    private var checking: OllamaServer?
+    /// The server that `status` and `models` describe.
+    private(set) var server: OllamaServer?
     private(set) var pulls: [String: Pull] = [:]
 
     func refresh(_ server: OllamaServer) async {
         status = .checking
-        checking = server
+        self.server = server
         let connection = await OllamaService.shared.connect(to: server)
-        guard checking == server else { return }  // another address was checked meanwhile
+        guard self.server == server else { return }  // another address was checked meanwhile
 
         var installed: [InstalledModel] = []
         switch connection {
@@ -39,6 +40,11 @@ final class OllamaSetup {
         models.contains(model) || models.contains(model + ":latest")
     }
 
+    /// Whether a model that was just downloaded should replace the selected one.
+    func shouldSwitch(from selected: String, to model: String, on server: OllamaServer) -> Bool {
+        self.server == server && isInstalled(model) && !isInstalled(selected) && !OllamaServer.isCloudModel(selected)
+    }
+
     func pull(_ model: String, server: OllamaServer) async {
         guard pulls[model]?.isRunning != true else { return }
         pulls[model] = Pull()
@@ -47,7 +53,8 @@ final class OllamaSetup {
                 Task { @MainActor in self.pulls[model]?.progress = progress }
             }
             pulls[model]?.isRunning = false
-            await refresh(server)
+            // Another server may have been selected during the download
+            if self.server == server { await refresh(server) }
         } catch {
             pulls[model]?.isRunning = false
             pulls[model]?.error = error.localizedDescription
@@ -64,7 +71,7 @@ extension AppState {
     /// Downloads a model, and switches to it if the selected one is not on this server.
     func downloadModel(_ model: String, server: OllamaServer) async {
         await ollama.pull(model, server: server)
-        if ollama.isInstalled(model), !ollama.isInstalled(ollamaModel), !OllamaServer.isCloudModel(ollamaModel) {
+        if server == ollamaServer, ollama.shouldSwitch(from: ollamaModel, to: model, on: server) {
             useModel(model)
         }
     }

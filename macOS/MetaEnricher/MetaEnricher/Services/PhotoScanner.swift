@@ -4,7 +4,7 @@ actor PhotoScanner {
     static let shared = PhotoScanner()
 
     /// Reading metadata is slow, so remember the answer until the file changes.
-    private var enrichedCache: [URL: (modified: Date, isEnriched: Bool)] = [:]
+    private var enrichedCache: [URL: (modified: Date, isEnriched: Bool, isRated: Bool)] = [:]
 
     func findSessions(
         in root: URL,
@@ -67,7 +67,7 @@ actor PhotoScanner {
 
     private func findCustomSessions(in root: URL, picksFolderName: String) -> [PhotoSession] {
         let trimmedName = picksFolderName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return [] }
+        guard !trimmedName.isEmpty else { return findSessionsWithoutPicksFolder(in: root) }
 
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(
@@ -115,6 +115,36 @@ actor PhotoScanner {
         return sessionsByPath.values.sorted { $0.displayName > $1.displayName }
     }
 
+    /// Every folder with photos is a session, and "JPEG" belongs to the folder around it.
+    /// Which photos are picks depends on their rating. Reading that here would take too long.
+    private func findSessionsWithoutPicksFolder(in root: URL) -> [PhotoSession] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else { return [] }
+
+        var sessions: [PhotoSession] = []
+        for case let url as URL in enumerator {
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { continue }
+            let isJPEGFolder = url.lastPathComponent == "JPEG"
+            if !isJPEGFolder, FileManager.default.fileExists(atPath: url.appending(path: "JPEG").path) { continue }
+            let count = photoCount(in: url)
+            guard count > 0 else { continue }
+            sessions.append(customSession(
+                at: isJPEGFolder ? url.deletingLastPathComponent() : url, editedCount: 0, originalsCount: count
+            ))
+        }
+        return sessions.sorted { $0.displayName > $1.displayName }
+    }
+
+    /// Where the photos of a session are when the library has no picks folder.
+    private func originalsFolder(of session: PhotoSession) -> URL {
+        let jpeg = session.folderURL.appending(path: "JPEG")
+        return FileManager.default.fileExists(atPath: jpeg.path) ? jpeg : session.folderURL
+    }
+
+    /// Without a picks folder this returns all photos in both modes; the caller picks the rated ones.
     func loadPhotos(
         in session: PhotoSession,
         mode: ViewMode,
@@ -127,6 +157,8 @@ actor PhotoScanner {
             subdir = session.folderURL.appending(path: "Edited export")
         case (.metaEnricher, .originals):
             subdir = session.folderURL.appending(path: "JPEG")
+        case (.custom, _) where picksFolderName.isEmpty:
+            subdir = originalsFolder(of: session)
         case (.custom, .edited):
             subdir = session.folderURL.appending(path: picksFolderName)
         case (.custom, .originals):
@@ -158,7 +190,7 @@ actor PhotoScanner {
     private func parseFolderName(_ name: String) -> (date: String, label: String?) {
         // Format: "2026-03-07" or "2026-03-07 Some Label"
         let parts = name.split(separator: " ", maxSplits: 1)
-        let date = String(parts[0])
+        let date = parts.first.map(String.init) ?? name  // a name can be nothing but spaces
         let label = parts.count > 1 ? String(parts[1]) : nil
         return (date, label)
     }
@@ -184,28 +216,36 @@ actor PhotoScanner {
         return files.filter(isImageFile).count
     }
 
-    /// How many of the session's edited photos have a title and a description.
+    /// How many of the session's edited photos have a title and a description. Without a picks
+    /// folder, the rated photos count as edited.
     func enrichmentCount(for session: PhotoSession, picksFolderName: String) async -> (enriched: Int, total: Int) {
-        let dir = session.folderURL.appending(path: picksFolderName)
+        let picksAreRated = picksFolderName.isEmpty
+        let dir = picksAreRated ? originalsFolder(of: session) : session.folderURL.appending(path: picksFolderName)
         let files = (try? FileManager.default.contentsOfDirectory(
             at: dir, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
         )) ?? []
         let images = files.filter(isImageFile)
 
-        var enriched = 0
+        var enriched = 0, total = 0
+        func add(isEnriched: Bool, isRated: Bool) {
+            guard isRated || !picksAreRated else { return }
+            total += 1
+            if isEnriched { enriched += 1 }
+        }
         for url in images {
             if Task.isCancelled { break }
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
             if let cached = enrichedCache[url], cached.modified == modified {
-                if cached.isEnriched { enriched += 1 }
+                add(isEnriched: cached.isEnriched, isRated: cached.isRated)
                 continue
             }
             let meta = await ExifService.shared.readMeta(from: url)
             let isEnriched = Photo(id: url.path, url: url, meta: meta).isEnriched
-            enrichedCache[url] = (modified, isEnriched)
-            if isEnriched { enriched += 1 }
+            let isRated = (meta.rating ?? 0) >= 1
+            enrichedCache[url] = (modified, isEnriched, isRated)
+            add(isEnriched: isEnriched, isRated: isRated)
         }
-        return (enriched, images.count)
+        return (enriched, total)
     }
 
     func firstPhotoURL(in session: PhotoSession, picksFolderName: String = "Edited export") -> URL? {

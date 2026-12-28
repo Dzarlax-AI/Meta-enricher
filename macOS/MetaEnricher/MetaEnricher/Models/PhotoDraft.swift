@@ -84,7 +84,8 @@ extension AppState {
     }
 
     func setForm(_ form: MetaForm, for photo: Photo) {
-        if form == savedForm(photo.meta) {
+        // During a save the file is about to change, so even its old values count as an edit
+        if form == savedForm(photo.meta), !savingIDs.contains(photo.id) {
             discardDraft(photo.id)
         } else {
             drafts[photo.id] = PhotoDraft(photo: photo, form: form)
@@ -110,12 +111,38 @@ extension AppState {
         let form = form(for: base)
         guard let write = form.changes(from: base.meta) else { return discardDraft(photo.id) }
 
-        // The pixels stay the same, so cached previews remain valid
-        let saved = try await ExifService.shared.writeMeta(to: base.url, meta: write)
+        savingIDs.insert(photo.id)
+        let saved: PhotoMeta
+        do {
+            // The pixels stay the same, so cached previews remain valid
+            saved = try await ExifService.shared.writeMeta(to: base.url, meta: write)
+        } catch {
+            savingIDs.remove(photo.id)
+            if let draft = drafts[photo.id] { setForm(draft.form, for: draft.photo) }
+            throw error
+        }
+        savingIDs.remove(photo.id)
 
         // Anything typed while the file was being written stays a draft
-        if self.form(for: base) == form { discardDraft(photo.id) }
-        updatePhoto(Photo(id: base.id, url: base.url, meta: saved))
+        let typed = drafts[photo.id]?.form
+        discardDraft(photo.id)
+        let updated = Photo(id: base.id, url: base.url, meta: saved)
+        updatePhoto(updated)
+        if let typed, typed != form {
+            setForm(typed.rebased(from: form, to: savedForm(saved)), for: updated)
+        }
+    }
+
+    /// Puts an AI suggestion into the form. The photo may have been saved while the model was
+    /// working, so start from its current version.
+    func applySuggestion(_ suggestion: PhotoMeta, fields: Set<EnrichField>, to photo: Photo) {
+        let current = photos.first { $0.id == photo.id } ?? photo
+        var form = form(for: current)
+        if fields.contains(.title)       { form.title       = suggestion.title       ?? form.title }
+        if fields.contains(.description) { form.description = suggestion.description ?? form.description }
+        if fields.contains(.keywords), !suggestion.keywords.isEmpty { form.keywords = suggestion.keywords }
+        if fields.contains(.location)    { form.location    = suggestion.location    ?? form.location }
+        setForm(form, for: current)
     }
 
     /// Returns a description of every photo that could not be saved.

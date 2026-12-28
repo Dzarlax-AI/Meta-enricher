@@ -25,6 +25,9 @@ final class AppState {
     /// The custom name stays in settings after switching back to the built-in schema.
     var effectivePicksFolderName: String { librarySchema == .custom ? picksFolderName : "Edited export" }
 
+    /// A custom library without a picks folder: photos with a rating are the picks.
+    var picksAreRatedPhotos: Bool { librarySchema == .custom && picksFolderName.isEmpty }
+
     // Settings
     var cameraRoot: URL? {
         didSet {
@@ -64,6 +67,7 @@ final class AppState {
     // Unsaved inspector edits, by photo id. `unsavedIDs` changes less often than the drafts.
     var drafts: [String: PhotoDraft] = [:]
     var unsavedIDs: Set<String> = []
+    @ObservationIgnored var savingIDs: Set<String> = []
 
     /// Bumped when file contents change, so views that read files directly reload.
     private(set) var metadataRevision = 0
@@ -171,9 +175,10 @@ final class AppState {
     func selectSession(_ session: PhotoSession) async {
         // A session without edited photos would open empty, so show its originals
         if isShowingOriginalsAutomatically { viewMode = .edited }
-        isShowingOriginalsAutomatically = viewMode == .edited && session.editedCount == 0 && session.originalsCount > 0
+        isShowingOriginalsAutomatically = !picksAreRatedPhotos
+            && viewMode == .edited && session.editedCount == 0 && session.originalsCount > 0
         if isShowingOriginalsAutomatically { viewMode = .originals }
-        await loadPhotos(of: session)
+        await loadPhotos(of: session, showsOriginalsIfNoneRated: true)
     }
 
     func setViewMode(_ mode: ViewMode) async {
@@ -182,7 +187,7 @@ final class AppState {
         if let session = selectedSession { await loadPhotos(of: session) }
     }
 
-    private func loadPhotos(of session: PhotoSession) async {
+    private func loadPhotos(of session: PhotoSession, showsOriginalsIfNoneRated: Bool = false) async {
         clearPhotos()
         selectedSession = session
         sessionNotes = UserDefaults.standard.string(forKey: "sessionNotes_\(session.id)") ?? ""
@@ -199,7 +204,18 @@ final class AppState {
         photoLoad = load
         let loaded = await load.value
         guard photoLoad == load else { return }  // another session was selected meanwhile
-        photos = loaded
+        if picksAreRatedPhotos && viewMode == .edited {
+            let picks = loaded.filter { ($0.meta.rating ?? 0) >= 1 }
+            if picks.isEmpty && showsOriginalsIfNoneRated {
+                isShowingOriginalsAutomatically = true
+                viewMode = .originals
+                photos = loaded
+            } else {
+                photos = picks
+            }
+        } else {
+            photos = loaded
+        }
         isLoadingPhotos = false
         loaded.forEach(rebaseDraft)
     }
