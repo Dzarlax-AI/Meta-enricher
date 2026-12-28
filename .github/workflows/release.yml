@@ -72,12 +72,18 @@ jobs:
           Write-Host "Copied DLLs to: $target"
           Get-ChildItem $target | Select-Object Name
 
-      # Download exiftool standalone exe from exiftool.org
+      # exiftool.org links to SourceForge for the archives but publishes their checksums itself.
       - name: Download exiftool
         shell: pwsh
         run: |
           $ver = (Invoke-WebRequest "https://exiftool.org/ver.txt").Content.Trim()
-          Invoke-WebRequest "https://exiftool.org/exiftool-${ver}_64.zip" -OutFile exiftool.zip
+          $zip = "exiftool-${ver}_64.zip"
+          # curl, because SourceForge answers browser-like user agents with an HTML page.
+          curl.exe -fsSL --retry 3 -o exiftool.zip "https://downloads.sourceforge.net/project/exiftool/$zip"
+          if ($LASTEXITCODE -ne 0) { throw "Download of $zip failed" }
+          $sums = (Invoke-WebRequest "https://exiftool.org/checksums.txt").Content
+          if ($sums -notmatch "SHA2-256\($([regex]::Escape($zip))\)=\s*([0-9a-f]{64})") { throw "No checksum for $zip" }
+          if ((Get-FileHash exiftool.zip -Algorithm SHA256).Hash -ne $Matches[1]) { throw "Checksum mismatch for $zip" }
           Expand-Archive exiftool.zip -DestinationPath exiftool_tmp
           # 64-bit distribution: exiftool(-k).exe + exiftool_files/ folder (Perl modules)
           $exe = Get-ChildItem exiftool_tmp -Filter "*.exe" -Recurse | Select-Object -First 1
