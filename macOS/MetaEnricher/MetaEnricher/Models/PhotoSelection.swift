@@ -9,10 +9,17 @@ extension AppState {
     }
 
     func toggleSelection(of photo: Photo) {
-        if selectedPhotoIDs.remove(photo.id) == nil {
+        if selectedPhotoIDs.contains(photo.id) {
+            deselect(photo)
+        } else {
             selectedPhotoIDs.insert(photo.id)
             selectedPhoto = photo
-        } else if selectedPhoto?.id == photo.id {
+        }
+    }
+
+    func deselect(_ photo: Photo) {
+        selectedPhotoIDs.remove(photo.id)
+        if selectedPhoto?.id == photo.id {
             selectedPhoto = photos.first { selectedPhotoIDs.contains($0.id) }
         }
     }

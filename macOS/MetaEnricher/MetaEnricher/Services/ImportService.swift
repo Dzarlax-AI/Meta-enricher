@@ -385,8 +385,8 @@ actor ImportService {
         return candidate
     }
 
-    /// Compares size plus the first and last 256 KB. Size alone is not enough: uncompressed RAW
-    /// files all have the same size. The header holds the capture time and embedded preview.
+    /// Compares the size, then the first and last 256 KB, where different photos nearly always
+    /// differ, and then everything: a file that is skipped here must really be in the library.
     private func isSameFile(_ a: URL, _ b: URL) throws -> Bool {
         let chunk = 256 * 1024
         let first = try FileHandle(forReadingFrom: a)
@@ -402,6 +402,18 @@ actor ImportService {
             try first.seek(toOffset: offset)
             try second.seek(toOffset: offset)
             guard try first.read(upToCount: chunk) == second.read(upToCount: chunk) else { return false }
+        }
+
+        try first.seek(toOffset: 0)
+        try second.seek(toOffset: 0)
+        var offset: UInt64 = 0
+        while offset < size {
+            let count = try autoreleasepool { () throws -> Int? in
+                let data = try first.read(upToCount: 4 * 1024 * 1024) ?? Data()
+                return try !data.isEmpty && data == second.read(upToCount: data.count) ? data.count : nil
+            }
+            guard let count else { return false }
+            offset += UInt64(count)
         }
         return true
     }

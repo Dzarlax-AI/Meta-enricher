@@ -85,7 +85,7 @@ extension AppState {
 
     func setForm(_ form: MetaForm, for photo: Photo) {
         // During a save the file is about to change, so even its old values count as an edit
-        if form == savedForm(photo.meta), !savingIDs.contains(photo.id) {
+        if form == savedForm(photo.meta), saves[photo.id] == nil {
             discardDraft(photo.id)
         } else {
             drafts[photo.id] = PhotoDraft(photo: photo, form: form)
@@ -106,22 +106,35 @@ extension AppState {
         setForm(form, for: photo)
     }
 
-    func save(_ photo: Photo) async throws {
-        let base = drafts[photo.id]?.photo ?? photo
+    typealias WriteMeta = @MainActor (URL, MetaWrite) async throws -> PhotoMeta
+
+    func save(
+        _ photo: Photo,
+        write: @escaping WriteMeta = { try await ExifService.shared.writeMeta(to: $0, meta: $1) }
+    ) async throws {
+        // An earlier save changes what the file holds, so compare with its result
+        while let earlier = saves[photo.id] { _ = await earlier.result }
+        let task = Task { try await writeDraft(of: photo, write: write) }
+        saves[photo.id] = task
+        try await task.value
+    }
+
+    private func writeDraft(of photo: Photo, write writeMeta: WriteMeta) async throws {
+        defer { saves[photo.id] = nil }
+        let base = drafts[photo.id]?.photo ?? photos.first { $0.id == photo.id } ?? photo
         let form = form(for: base)
         guard let write = form.changes(from: base.meta) else { return discardDraft(photo.id) }
 
-        savingIDs.insert(photo.id)
         let saved: PhotoMeta
         do {
             // The pixels stay the same, so cached previews remain valid
-            saved = try await ExifService.shared.writeMeta(to: base.url, meta: write)
+            saved = try await writeMeta(base.url, write)
         } catch {
-            savingIDs.remove(photo.id)
+            saves[photo.id] = nil
             if let draft = drafts[photo.id] { setForm(draft.form, for: draft.photo) }
             throw error
         }
-        savingIDs.remove(photo.id)
+        saves[photo.id] = nil
 
         // Anything typed while the file was being written stays a draft
         let typed = drafts[photo.id]?.form

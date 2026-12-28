@@ -1,6 +1,6 @@
 # App Store release (macOS)
 
-Texts for App Store Connect and the steps for a release. Keywords are limited to 100 bytes, and a Cyrillic letter takes two. Notes for App Review are in [Instructions.md](Instructions.md).
+Texts for App Store Connect and the steps for a release. Keywords are limited to 100 bytes, and a Cyrillic letter takes two. Apple rejects keywords with other companies' names. Notes for App Review are in [Instructions.md](Instructions.md).
 
 ## Listing
 
@@ -35,7 +35,7 @@ New: on macOS 27, Apple Intelligence describes your photos right on your Mac. No
 **Keywords**
 
 ```text
-photo,metadata,iptc,exif,xmp,caption,tag,stock,geotag,raw,sd card,import,photographer,ollama
+photo,metadata,iptc,exif,xmp,caption,tag,stock,geotag,raw,sd card,import,photographer
 ```
 
 **Description**
@@ -99,7 +99,7 @@ Meta Enricher
 **Keywords**
 
 ```text
-метаданные,iptc,exif,xmp,подпись,сток,raw,импорт,фотограф,ollama
+метаданные,iptc,exif,xmp,подпись,сток,raw,импорт,фотограф
 ```
 
 **Description**

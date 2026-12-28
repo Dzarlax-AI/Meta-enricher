@@ -17,7 +17,17 @@ final class OllamaSetup {
     private(set) var visionModels: [String] = []
     /// The server that `status` and `models` describe.
     private(set) var server: OllamaServer?
-    private(set) var pulls: [String: Pull] = [:]
+    private var pulls: [PullID: Pull] = [:]
+
+    private struct PullID: Hashable {
+        let model: String
+        let server: String
+    }
+
+    /// The last download of this model on this server.
+    func pull(of model: String, on server: OllamaServer) -> Pull? {
+        pulls[PullID(model: model, server: server.identifier)]
+    }
 
     func refresh(_ server: OllamaServer) async {
         status = .checking
@@ -46,18 +56,19 @@ final class OllamaSetup {
     }
 
     func pull(_ model: String, server: OllamaServer) async {
-        guard pulls[model]?.isRunning != true else { return }
-        pulls[model] = Pull()
+        let id = PullID(model: model, server: server.identifier)
+        guard pulls[id]?.isRunning != true else { return }
+        pulls[id] = Pull()
         do {
             try await OllamaService.shared.pullModel(name: model, server: server) { progress in
-                Task { @MainActor in self.pulls[model]?.progress = progress }
+                Task { @MainActor in self.pulls[id]?.progress = progress }
             }
-            pulls[model]?.isRunning = false
+            pulls[id]?.isRunning = false
             // Another server may have been selected during the download
             if self.server == server { await refresh(server) }
         } catch {
-            pulls[model]?.isRunning = false
-            pulls[model]?.error = error.localizedDescription
+            pulls[id]?.isRunning = false
+            pulls[id]?.error = error.localizedDescription
         }
     }
 }

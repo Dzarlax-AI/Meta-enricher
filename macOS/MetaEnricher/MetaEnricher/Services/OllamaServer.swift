@@ -55,9 +55,9 @@ nonisolated struct OllamaServer: Equatable, Sendable {
 
     /// Where photos go with this server and model, or nil if they stay on this Mac.
     /// A local Ollama passes requests for its cloud models on to ollama.com.
-    func photoDestination(model: String) -> String? {
-        if isRemote { return host }
-        return Self.isCloudModel(model) ? "ollama.com" : nil
+    func photoServer(model: String) -> OllamaServer? {
+        if isRemote { return self }
+        return Self.isCloudModel(model) ? OllamaServer(url: Self.cloudURL) : nil
     }
 
     static func isCloudModel(_ model: String) -> Bool {

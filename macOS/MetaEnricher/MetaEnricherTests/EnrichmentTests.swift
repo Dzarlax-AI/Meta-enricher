@@ -227,7 +227,7 @@ struct EnrichmentTests {
         ("http://192.168.1.5:11434", "qwen3-vl:8b", "192.168.1.5")
     ] as [(String, String, String?)])
     func photoDestination(url: String, model: String, host: String?) {
-        #expect(OllamaServer(url: url).photoDestination(model: model) == host)
+        #expect(OllamaServer(url: url).photoServer(model: model)?.host == host)
     }
 
     @Test func keysAreKeptPerServer() throws {
@@ -249,10 +249,10 @@ struct EnrichmentTests {
 
     @Test func photosAreNotSentToAServerWithoutPermission() throws {
         let host = "\(UUID().uuidString.lowercased()).test"
-        let approved = UserDefaults.standard.object(forKey: "approvedPhotoHosts")
+        let approved = UserDefaults.standard.object(forKey: "approvedPhotoServers")
         let savedURL = UserDefaults.standard.object(forKey: "ollamaURL")
         defer {
-            UserDefaults.standard.set(approved, forKey: "approvedPhotoHosts")
+            UserDefaults.standard.set(approved, forKey: "approvedPhotoServers")
             UserDefaults.standard.set(savedURL, forKey: "ollamaURL")
         }
         let state = AppState(restoresLibrary: false)
@@ -268,6 +268,15 @@ struct EnrichmentTests {
         #expect(runs == 0)
         state.approve(try #require(state.pendingSend))
         state.withPermissionToSendPhotos { runs += 1 }
+        #expect(runs == 2)
+
+        // Another port or path can be another server
+        for url in ["https://\(host):8443", "https://\(host)/team"] {
+            state.pendingSend = nil
+            try state.useServer(OllamaServer(url: url))
+            state.withPermissionToSendPhotos { runs += 1 }
+            #expect(state.pendingSend?.server.url == url)
+        }
         #expect(runs == 2)
     }
 
@@ -491,16 +500,40 @@ struct EnrichmentTests {
         form.title = "New"
         state.setForm(form, for: photo)
 
-        let save = Task { try await state.save(photo) }
-        while state.savingIDs.isEmpty { await Task.yield() }
-        form.title = typed.isEmpty ? original : typed  // empty: back to what the file had before
-        state.setForm(form, for: photo)
-        try await save.value
+        try await state.save(photo) { url, write in
+            form.title = typed.isEmpty ? original : typed  // empty: back to what the file had before
+            state.setForm(form, for: photo)
+            return try await ExifService.shared.writeMeta(to: url, meta: write)
+        }
 
         let saved = try #require(state.photos.first)
         #expect(saved.meta.title == "New")
         #expect(state.form(for: saved).title == form.title)
         #expect(state.unsavedIDs == [photo.id])
+    }
+
+    @Test func savingAgainWaitsForTheSaveInProgress() async throws {
+        let dir = try TemporaryDirectory()
+        let photo = try await makePhotos(1, in: dir)[0]
+        let original = photo.meta.title ?? ""
+        let state = AppState(restoresLibrary: false)
+        state.photos = [photo]
+        var form = state.form(for: photo)
+        form.title = "New"
+        state.setForm(form, for: photo)
+
+        var saveOnQuit: Task<[String], Never>?
+        try await state.save(photo) { url, write in
+            form.title = original
+            state.setForm(form, for: photo)
+            saveOnQuit = Task { await state.saveAllDrafts() }
+            await Task {}.value  // runs after the task above has started
+            #expect(state.unsavedIDs == [photo.id])
+            return try await ExifService.shared.writeMeta(to: url, meta: write)
+        }
+        #expect(await saveOnQuit?.value == [])
+        #expect(state.unsavedIDs.isEmpty)
+        #expect(await ExifService.shared.readMeta(from: photo.url).title ?? "" == original)
     }
 
     @Test func suggestionKeepsWhatWasSavedWhileTheModelWorked() async throws {
@@ -547,6 +580,16 @@ struct EnrichmentTests {
         await state.selectSession(rated)
         #expect(state.viewMode == .edited)
         #expect(state.photos.map(\.url.lastPathComponent) == ["a.jpg"])
+
+        let photo = try #require(state.photos.first)
+        state.select(photo)
+        var form = state.form(for: photo)
+        form.rating = 0
+        state.setForm(form, for: photo)
+        try await state.save(photo)
+        #expect(state.photos.isEmpty)
+        #expect(state.selectedPhoto == nil && state.selectedPhotoIDs.isEmpty)
+        try await ExifService.shared.writeMeta(to: photo.url, meta: MetaWrite(rating: 3))
         await state.selectSession(plain)
         await state.setViewMode(.edited)
         #expect(state.photos.isEmpty)
@@ -575,6 +618,21 @@ struct EnrichmentTests {
         #expect(try fm.contentsOfDirectory(atPath: library.path).sorted() == ["DSC.ARW", "DSC_2.ARW"])
     }
 
+    @Test func fileThatDiffersOnlyInTheMiddleIsImported() async throws {
+        let dir = try TemporaryDirectory()
+        let card = dir.url.appending(path: "DCIM"), library = dir.url.appending(path: "library")
+        for folder in [card, library] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        var content = Data(count: 6 * 1024 * 1024)
+        try content.write(to: library.appending(path: "DSC_2.ARW"))
+        content[5 * 1024 * 1024] = 1
+        try content.write(to: card.appending(path: "DSC.ARW"))
+        for _ in 0..<2 {
+            await ImportService.shared.importFiles(from: card, to: library, schema: .flat) { _ in }
+            #expect(try FileManager.default.contentsOfDirectory(atPath: library.path).sorted() == ["DSC.ARW", "DSC_2.ARW"])
+        }
+        #expect(try Data(contentsOf: library.appending(path: "DSC.ARW")) == content)
+    }
+
     @Test func importingAgainAfterEnrichingAndRotatingAddsNoCopies() async throws {
         let dir = try TemporaryDirectory()
         let card = dir.url.appending(path: "card/DCIM"), library = dir.url.appending(path: "library")
@@ -600,6 +658,25 @@ struct EnrichmentTests {
         #expect(throws: OllamaError.self) {
             try OllamaService.shared.parsePullLine(#"{"error":"pull model manifest: file does not exist"}"#)
         }
+    }
+
+    @Test func downloadsAreKeptPerServer() async {
+        let setup = OllamaSetup()
+        let server = OllamaServer(url: "http://127.0.0.1:1")
+        await setup.pull("x", server: server)
+        #expect(setup.pull(of: "x", on: server)?.error != nil)
+        #expect(setup.pull(of: "x", on: OllamaServer(url: "http://127.0.0.1:2")) == nil)
+        #expect(setup.pull(of: "y", on: server) == nil)
+    }
+
+    @Test func unreadableFileIsNotTheSameAsEmptyMetadata() async throws {
+        let dir = try TemporaryDirectory()
+        let photo = try await makePhotos(1, in: dir)[0]
+        #expect(try await ExifService.shared.readExistingMeta(from: photo.url) == photo.meta)
+        try FileManager.default.removeItem(at: photo.url)
+        await #expect(throws: ExifError.self) { try await ExifService.shared.readExistingMeta(from: photo.url) }
+        try Data("text".utf8).write(to: photo.url)
+        await #expect(throws: ExifError.self) { try await ExifService.shared.readExistingMeta(from: photo.url) }
     }
 
     @Test func missingModelIsASetupProblem() {

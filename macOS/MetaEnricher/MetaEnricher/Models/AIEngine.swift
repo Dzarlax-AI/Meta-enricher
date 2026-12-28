@@ -8,10 +8,10 @@ nonisolated enum AIEngine: Sendable {
     case ollama(OllamaServer, model: String)
 
     /// Where photos are sent, or nil if they stay on this Mac.
-    var photoDestination: String? {
+    var photoServer: OllamaServer? {
         switch self {
         case .apple: nil
-        case .ollama(let server, let model): server.photoDestination(model: model)
+        case .ollama(let server, let model): server.photoServer(model: model)
         }
     }
 }

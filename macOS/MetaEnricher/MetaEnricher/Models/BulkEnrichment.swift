@@ -54,7 +54,7 @@ extension AppState {
                 try Task.checkCancellation()
 
                 // The model can take minutes, so compare with the file as it is now.
-                let current = await ExifService.shared.readMeta(from: photo.url)
+                let current = try await ExifService.shared.readExistingMeta(from: photo.url)
                 try Task.checkCancellation()
                 let merge = EnrichmentMerge(
                     snapshot: photo.meta, current: current, ai: suggestion, fields: fields, overwrite: overwrite

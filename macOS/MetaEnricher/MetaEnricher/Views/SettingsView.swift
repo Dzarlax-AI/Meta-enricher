@@ -193,7 +193,7 @@ struct SettingsView: View {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
-            } else if let host = server.photoDestination(model: ollamaModel) {
+            } else if let host = server.photoServer(model: ollamaModel)?.host {
                 Label("Photos you enrich are sent to \(host).", systemImage: "arrow.up.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -265,7 +265,7 @@ struct SettingsView: View {
                         model: model,
                         installed: ollama.isInstalled(model.name),
                         isSelected: ollamaModel == model.name,
-                        pull: ollama.pulls[model.name],
+                        pull: ollama.pull(of: model.name, on: server),
                         onPull: { download(model.name) },
                         onSelect: { ollamaModel = model.name }
                     )
@@ -343,7 +343,8 @@ struct SettingsView: View {
     private func download(_ model: String) {
         let target = server
         Task {
-            await appState.downloadModel(model, server: target)
+            // Only the form changes until Save
+            await ollama.pull(model, server: target)
             if target == server, ollama.shouldSwitch(from: ollamaModel, to: model, on: target) { ollamaModel = model }
         }
     }

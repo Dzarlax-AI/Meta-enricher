@@ -135,7 +135,7 @@ struct AISetupView: View {
 
     @ViewBuilder
     private var download: some View {
-        let pull = ollama.pulls[model]
+        let pull = ollama.pull(of: model, on: server)
         if let pull, pull.isRunning {
             PullProgressView(progress: pull.progress)
         } else {

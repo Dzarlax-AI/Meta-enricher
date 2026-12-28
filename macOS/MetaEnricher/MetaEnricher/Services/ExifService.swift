@@ -39,14 +39,22 @@ actor ExifService {
 
     // MARK: - Reading via ImageIO
 
+    /// Empty metadata if the file can't be read.
     func readMeta(from url: URL) async -> PhotoMeta {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return PhotoMeta() }
-        return readMeta(from: source)
+        (try? readExistingMeta(from: url)) ?? PhotoMeta()
     }
 
-    private func readMeta(from source: CGImageSource) -> PhotoMeta {
+    /// Throws if the file can't be read, e.g. because its disk was disconnected.
+    func readExistingMeta(from url: URL) throws -> PhotoMeta {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let meta = meta(from: source)
+        else { throw ExifError.unreadable }
+        return meta
+    }
+
+    private func meta(from source: CGImageSource) -> PhotoMeta? {
         guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        else { return PhotoMeta() }
+        else { return nil }
 
         var meta = PhotoMeta()
 
@@ -161,7 +169,7 @@ actor ExifService {
 
         let written = try losslessWrite(original, source: source, uti: uti, metadata: md, to: url)
         guard let result = CGImageSourceCreateWithData(written as CFData, nil) else { return PhotoMeta() }
-        return readMeta(from: result)
+        return self.meta(from: result) ?? PhotoMeta()
     }
 
     /// Update EXIF orientation flag only — pixels stay untouched.
@@ -281,11 +289,13 @@ actor ExifService {
 enum ExifError: LocalizedError {
     case writeFailed(String)
     case cameraDataNotPreserved
+    case unreadable
 
     var errorDescription: String? {
         switch self {
         case .cameraDataNotPreserved:
             return String(localized: "Saving would erase the camera maker's data in this photo, so the file was not changed.")
+        case .unreadable:              return String(localized: "The photo could not be opened.")
         case .writeFailed(let msg):    return String(localized: "Write error: \(msg)")
         }
     }

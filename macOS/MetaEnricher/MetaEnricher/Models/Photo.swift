@@ -21,6 +21,7 @@ nonisolated struct Photo: Identifiable, Hashable, Sendable {
     var meta: PhotoMeta
     var isEnriched: Bool { meta.title != nil && meta.description != nil }
     var hasPartialMeta: Bool { meta.title != nil || !meta.keywords.isEmpty }
+    var isRated: Bool { (meta.rating ?? 0) >= 1 }
 }
 
 // MARK: - EnrichField

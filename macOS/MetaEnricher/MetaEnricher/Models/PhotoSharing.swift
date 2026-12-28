@@ -2,24 +2,25 @@ import Foundation
 
 /// An enrichment waiting for the user's permission to send photos to another computer.
 struct PendingSend {
-    let host: String
+    let server: OllamaServer
+    var host: String { server.host ?? server.url }
     let start: () -> Void
 }
 
 extension AppState {
     /// Runs `start` right away when photos stay on this Mac or the user already agreed to this server.
     func withPermissionToSendPhotos(_ start: @escaping () -> Void) {
-        guard let host = aiEngine.photoDestination,
-              !Self.approvedHosts.contains(host)
+        guard let server = aiEngine.photoServer,
+              !Self.approvedServers.contains(server.identifier)
         else { return start() }
-        pendingSend = PendingSend(host: host, start: start)
+        pendingSend = PendingSend(server: server, start: start)
     }
 
     func approve(_ pending: PendingSend) {
-        UserDefaults.standard.set(Self.approvedHosts + [pending.host], forKey: Self.approvedHostsKey)
+        UserDefaults.standard.set(Self.approvedServers + [pending.server.identifier], forKey: Self.approvedServersKey)
         pending.start()
     }
 
-    private static let approvedHostsKey = "approvedPhotoHosts"
-    private static var approvedHosts: [String] { UserDefaults.standard.stringArray(forKey: approvedHostsKey) ?? [] }
+    private static let approvedServersKey = "approvedPhotoServers"
+    private static var approvedServers: [String] { UserDefaults.standard.stringArray(forKey: approvedServersKey) ?? [] }
 }

@@ -22,8 +22,8 @@ The app accesses the following data solely on your device:
 
 Meta Enricher can use an AI vision model to generate metadata suggestions for your photos:
 
-- **Apple Intelligence (macOS 27 or later):** Apple's on-device model describes photos on your Mac. No data leaves your device.
-- **Local Ollama:** Photos are sent to Ollama running on your own machine (`localhost`). No data leaves your device.
+- **Apple Intelligence (macOS 27 or later):** Apple's on-device model describes photos on your Mac. Your photos do not leave your device. The lookup of place names is separate, see Nominatim below.
+- **Local Ollama:** Photos are sent to Ollama running on your own machine (`localhost`). Your photos do not leave your device. The lookup of place names is separate, see Nominatim below.
 - **Ollama Cloud or another server (optional):** If you configure one, or select a cloud model in your local Ollama, a reduced copy of each photo you enrich is sent there, together with your session notes and the photo's title, description, keywords and location. The macOS app asks for your permission before it sends photos to a server for the first time. For Ollama Cloud, Ollama's own privacy policy applies. Your API key is stored on your device. The macOS app keeps it in the Keychain, one key per server, and sends it only to the server it belongs to. The Windows app keeps one key and sends it to the server set in its settings.
 
 ## Third-Party Services

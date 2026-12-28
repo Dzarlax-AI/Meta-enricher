@@ -67,7 +67,7 @@ final class AppState {
     // Unsaved inspector edits, by photo id. `unsavedIDs` changes less often than the drafts.
     var drafts: [String: PhotoDraft] = [:]
     var unsavedIDs: Set<String> = []
-    @ObservationIgnored var savingIDs: Set<String> = []
+    @ObservationIgnored var saves: [String: Task<Void, Error>] = [:]
 
     /// Bumped when file contents change, so views that read files directly reload.
     private(set) var metadataRevision = 0
@@ -205,7 +205,7 @@ final class AppState {
         let loaded = await load.value
         guard photoLoad == load else { return }  // another session was selected meanwhile
         if picksAreRatedPhotos && viewMode == .edited {
-            let picks = loaded.filter { ($0.meta.rating ?? 0) >= 1 }
+            let picks = loaded.filter(\.isRated)
             if picks.isEmpty && showsOriginalsIfNoneRated {
                 isShowingOriginalsAutomatically = true
                 viewMode = .originals
@@ -238,6 +238,10 @@ final class AppState {
         }
         if selectedPhoto?.id == updated.id {
             selectedPhoto = updated
+        }
+        if picksAreRatedPhotos && viewMode == .edited && !updated.isRated {
+            deselect(updated)
+            photos.removeAll { $0.id == updated.id }
         }
         rebaseDraft(onto: updated)
         metadataRevision += 1
