@@ -4,6 +4,8 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaEnricher", "MetaEnricher\MetaEnricher.csproj", "{10A3D768-59F6-805E-0332-62C92A7CC79B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaEnricher.Tests", "MetaEnricher.Tests\MetaEnricher.Tests.csproj", "{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -24,6 +26,14 @@ Global
 		{10A3D768-59F6-805E-0332-62C92A7CC79B}.Release|ARM64.ActiveCfg = Release|ARM64
 		{10A3D768-59F6-805E-0332-62C92A7CC79B}.Release|ARM64.Build.0 = Release|ARM64
 		{10A3D768-59F6-805E-0332-62C92A7CC79B}.Release|ARM64.Deploy.0 = Release|ARM64
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Debug|x64.Build.0 = Debug|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Debug|ARM64.ActiveCfg = Debug|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Debug|ARM64.Build.0 = Debug|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Release|x64.ActiveCfg = Release|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Release|x64.Build.0 = Release|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Release|ARM64.ActiveCfg = Release|Any CPU
+		{5B0E6C0A-3D0B-4C55-9C0B-6D1A5E0F7A21}.Release|ARM64.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

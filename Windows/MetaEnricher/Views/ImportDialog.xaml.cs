@@ -211,27 +211,37 @@ public sealed partial class ImportDialog : ContentDialog
         BtnCancelImport.Visibility = Visibility.Visible;
 
         _cts = new CancellationTokenSource();
+        string? lastError = null;
 
         var progress = new Progress<ImportProgress>(p => DispatcherQueue.TryEnqueue(() =>
         {
             if (p.Total > 0)
             {
                 ImportProgressBar.IsIndeterminate = false;
-                ImportProgressBar.Value = (double)p.Copied / p.Total;
+                ImportProgressBar.Value = (double)p.Processed / p.Total;
             }
             else
             {
                 ImportProgressBar.IsIndeterminate = true;
             }
 
-            TbImportStatus.Text = p.Done ? "Import complete!" : $"Copying: {p.CurrentFile}";
-            TbImportCount.Text = $"{p.Copied} / {p.Total} files";
+            TbImportStatus.Text = !p.Done ? $"Copying: {p.CurrentFile}"
+                : p.Cancelled ? "Import cancelled."
+                : p.Failed > 0 ? "Import finished with errors."
+                : "Import complete!";
 
-            if (p.Error != null) ShowError(p.Error);
+            var counts = $"{p.Copied} of {p.Total} copied";
+            if (p.AlreadyThere > 0) counts += $", {p.AlreadyThere} already in library";
+            if (p.Failed > 0) counts += $", {p.Failed} failed";
+            TbImportCount.Text = counts;
+
+            lastError = p.Error ?? lastError;
+            if (p.Failed > 0) ShowError($"Not copied: {p.Failed} file(s). Last error: {lastError}");
 
             if (p.Done)
             {
-                BtnImport.IsEnabled = false;
+                // Running it again is safe: photos already copied are skipped.
+                BtnImport.IsEnabled = p.Failed > 0 || p.Cancelled;
                 BtnCancelImport.Visibility = Visibility.Collapsed;
                 _ = AppState.LoadSessionsAsync();
             }

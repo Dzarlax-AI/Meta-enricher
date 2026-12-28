@@ -8,7 +8,6 @@ namespace MetaEnricher.Models;
 public enum ViewMode { Edited, Originals }
 public enum LibrarySchema { MetaEnricher, Custom }
 public enum SessionEnrichmentStatus { Unknown, Pending, Partial, Enriched }
-public enum EnrichField { Title, Description, Keywords, Location }
 
 public partial class PhotoSession : ObservableObject
 {
@@ -29,27 +28,6 @@ public partial class PhotoSession : ObservableObject
 
     [ObservableProperty]
     private ImageSource? _thumbnailSource;
-}
-
-public class PhotoMeta
-{
-    public string? Title { get; set; }
-    public string? Description { get; set; }
-    public List<string> Keywords { get; set; } = new();
-    public string? Location { get; set; }
-    public string? LocationSource { get; set; }
-    public string? DateTimeOriginal { get; set; }
-    public string? Make { get; set; }
-    public string? Model { get; set; }
-    public string? FocalLength { get; set; }
-    public string? Aperture { get; set; }
-    public string? ShutterSpeed { get; set; }
-    public int? Iso { get; set; }
-    public int? Rating { get; set; }
-    public string? Creator { get; set; }
-    public string? Copyright { get; set; }
-    public double? GpsLat { get; set; }
-    public double? GpsLon { get; set; }
 }
 
 public partial class Photo : ObservableObject
@@ -82,18 +60,4 @@ public partial class Photo : ObservableObject
 
     [ObservableProperty]
     private bool _isSelected;
-}
-
-public class MetaWrite
-{
-    public string? Title { get; set; }
-    public string? Description { get; set; }
-    public List<string>? Keywords { get; set; }
-    public string? City { get; set; }
-    public string? Country { get; set; }
-    public int? Rating { get; set; }
-    public string? Creator { get; set; }
-    public string? Copyright { get; set; }
-    public double? GpsLat { get; set; }
-    public double? GpsLon { get; set; }
 }

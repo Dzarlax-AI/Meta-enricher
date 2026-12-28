@@ -433,7 +433,8 @@ public sealed partial class MainPage : Page
             AppState.EnrichingIds.Add(photo.Id);
         }
 
-        int successCount = 0;
+        int successCount = 0, failedCount = 0;
+        string? lastError = null;
         try
         {
             foreach (var photo in photos)
@@ -511,7 +512,9 @@ public sealed partial class MainPage : Page
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"[Enrich] ERROR on {photo.FileName}: {ex}");
-                    ShowInfoBar($"Enrich failed for {photo.FileName}: {ex.Message}", InfoBarSeverity.Error);
+                    failedCount++;
+                    lastError = $"{photo.FileName}: {ex.Message}";
+                    ShowInfoBar($"Enrich failed for {lastError}", InfoBarSeverity.Error);
                 }
                 finally
                 {
@@ -523,7 +526,13 @@ public sealed partial class MainPage : Page
             var msg = ct.IsCancellationRequested
                 ? $"Enrichment cancelled — {successCount} of {photos.Count} done."
                 : $"Enriched {successCount} of {photos.Count} photo(s).";
-            ShowInfoBar(msg, ct.IsCancellationRequested ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+            // This bar covers the per-photo errors, so it has to repeat that there were some.
+            if (failedCount > 0)
+                msg += $" {failedCount} failed. Last error: {lastError}";
+            ShowInfoBar(msg,
+                failedCount > 0 ? InfoBarSeverity.Error
+                : ct.IsCancellationRequested ? InfoBarSeverity.Warning
+                : InfoBarSeverity.Success);
         }
         catch (Exception ex)
         {

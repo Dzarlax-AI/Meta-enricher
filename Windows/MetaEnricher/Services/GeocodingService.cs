@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -27,9 +28,14 @@ public class GeocodingService
         _http.DefaultRequestHeaders.Add("User-Agent", "MetaEnricher/1.0");
     }
 
+    public static string BuildReverseUrl(double lat, double lon) =>
+        "https://nominatim.openstreetmap.org/reverse" +
+        $"?lat={ExifToolArguments.FormatCoordinate(lat)}&lon={ExifToolArguments.FormatCoordinate(lon)}" +
+        "&format=json&zoom=10&addressdetails=1";
+
     public async Task<(string? City, string? Country)> ReverseGeocodeAsync(double lat, double lon)
     {
-        var key = $"{Math.Round(lat, 3):F3},{Math.Round(lon, 3):F3}";
+        var key = string.Create(CultureInfo.InvariantCulture, $"{lat:F3},{lon:F3}");
         lock (_cache)
         {
             if (_cache.TryGetValue(key, out var cached)) return cached;
@@ -42,7 +48,7 @@ public class GeocodingService
             if (elapsed < MinInterval)
                 await Task.Delay(MinInterval - elapsed);
 
-            var url = $"https://nominatim.openstreetmap.org/reverse?lat={lat}&lon={lon}&format=json&zoom=10&addressdetails=1";
+            var url = BuildReverseUrl(lat, lon);
             var json = await _http.GetStringAsync(url);
             _lastCallUtc = DateTime.UtcNow;
 
