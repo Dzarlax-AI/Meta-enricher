@@ -22,6 +22,8 @@ public sealed partial class ImportDialog : ContentDialog
     // Replaced, never modified: a running import may still be reading the old list.
     private List<ImportItem> _newFiles = new();
     private bool _isImporting;
+    // Set if the scan that produced _newFiles could not read everything.
+    private string? _scanWarning;
     private readonly ObservableCollection<Photo> _previewPhotos = new();
 
     public ImportDialog()
@@ -153,6 +155,10 @@ public sealed partial class ImportDialog : ContentDialog
             if (destPath != _destPath || !ReferenceEquals(listAtStart, _newFiles)) return;
 
             _newFiles = result.NewFiles;
+            _scanWarning = result.ReadErrors.Count == 0 ? null
+                : $"Could not read {result.ReadErrors.Count} folder(s). Photos in them are not listed, " +
+                  $"so do not erase the card yet. {result.ReadErrors[0]}";
+            if (_scanWarning != null) ShowError(_scanWarning);
 
             TbNewCount.Text = result.NewFiles.Count.ToString();
             TbAlreadyCount.Text = result.AlreadyCopied.ToString();
@@ -216,6 +222,7 @@ public sealed partial class ImportDialog : ContentDialog
 
         _isImporting = true;
         var items = _newFiles;
+        var scanWarning = _scanWarning;
 
         void Finish(bool canRetry)
         {
@@ -226,7 +233,9 @@ public sealed partial class ImportDialog : ContentDialog
             BtnImport.IsEnabled = ReferenceEquals(items, _newFiles) ? canRetry : _newFiles.Count > 0;
         }
 
-        TbError.Visibility = Visibility.Collapsed;
+        // Keep the scan warning on screen, or the result would look complete.
+        if (scanWarning != null) ShowError(scanWarning);
+        else TbError.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         BtnImport.IsEnabled = false;
         BtnCancelImport.Visibility = Visibility.Visible;
@@ -249,6 +258,7 @@ public sealed partial class ImportDialog : ContentDialog
             TbImportStatus.Text = !p.Done ? $"Copying: {p.CurrentFile}"
                 : p.Cancelled ? "Import cancelled."
                 : p.Failed > 0 ? "Import finished with errors."
+                : scanWarning != null ? "Import finished, but some folders could not be read."
                 : "Import complete!";
 
             var counts = $"{p.Copied} of {p.Total} copied";
@@ -257,7 +267,11 @@ public sealed partial class ImportDialog : ContentDialog
             TbImportCount.Text = counts;
 
             lastError = p.Error ?? lastError;
-            if (p.Failed > 0) ShowError($"Not copied: {p.Failed} file(s). Last error: {lastError}");
+            if (p.Failed > 0)
+            {
+                var message = $"Not copied: {p.Failed} file(s). Last error: {lastError}";
+                ShowError(scanWarning == null ? message : $"{message}\n{scanWarning}");
+            }
 
             if (p.Done)
             {

@@ -9,7 +9,9 @@ using System.Threading.Tasks;
 namespace MetaEnricher.Services;
 
 public record ImportItem(string SourcePath, string DestPath, string FileName, DateTime Date, bool IsNew);
-public record ScanResult(List<ImportItem> NewFiles, int AlreadyCopied, int TotalOnCard);
+/// <param name="ReadErrors">One message per folder that could not be read. Its photos are not listed.</param>
+public record ScanResult(
+    List<ImportItem> NewFiles, int AlreadyCopied, int TotalOnCard, List<string> ReadErrors);
 public record ImportProgress(
     int Total, int Copied, int AlreadyThere, int Failed, string CurrentFile,
     bool Done, bool Cancelled, string? Error)
@@ -48,16 +50,12 @@ public class ImportService
             var allExtensions = JpegExtensions.Concat(RawExtensions)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var allFiles = new List<string>();
-            try
-            {
-                allFiles = Directory.EnumerateFiles(sourceDcimPath, "*", SearchOption.AllDirectories)
-                    .Where(f => allExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))
-                    .Where(f => !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
-                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-            }
-            catch { }
+            var (foundFiles, readErrors) = ListFiles(sourceDcimPath);
+            var allFiles = foundFiles
+                .Where(f => allExtensions.Contains(Path.GetExtension(f)))
+                .Where(f => !Path.GetFileName(f).StartsWith("._", StringComparison.Ordinal))
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
             var names = new ImportNameResolver();
             var newFiles = new List<ImportItem>();
@@ -91,8 +89,41 @@ public class ImportService
                     newFiles.Add(new ImportItem(file, target.DestPath, Path.GetFileName(file), date, true));
             }
 
-            return new ScanResult(newFiles, alreadyCopied, allFiles.Count);
+            return new ScanResult(newFiles, alreadyCopied, allFiles.Count, readErrors);
         });
+    }
+
+    /// <summary>
+    /// Lists all files below a folder. A folder that cannot be read does not stop the others,
+    /// but it is reported: the user may erase the card if it seems to have nothing new.
+    /// </summary>
+    private static (List<string> Files, List<string> Errors) ListFiles(string root)
+    {
+        var files = new List<string>();
+        var errors = new List<string>();
+        var folders = new Stack<string>();
+        folders.Push(root);
+
+        while (folders.TryPop(out var folder))
+        {
+            try
+            {
+                foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos())
+                {
+                    if (entry is not DirectoryInfo)
+                        files.Add(entry.FullName);
+                    // Skip "System Volume Information" and "$RECYCLE.BIN": they hold no
+                    // photos and would cause a warning for every drive root.
+                    else if (!entry.Attributes.HasFlag(FileAttributes.Hidden | FileAttributes.System))
+                        folders.Push(entry.FullName);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"{folder}: {ex.Message}");
+            }
+        }
+        return (files, errors);
     }
 
     public async Task ImportAsync(
